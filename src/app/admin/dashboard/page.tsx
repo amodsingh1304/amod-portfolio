@@ -140,6 +140,51 @@ export default function AdminDashboard() {
     }
   };
 
+  const uploadPdf = async (e: ChangeEvent<HTMLInputElement>, kind: 'resume' | 'project') => {
+    const input = e.target;
+    const file = input.files?.[0];
+    if (!file) return null;
+
+    const formData = new FormData();
+    formData.append('file', file);
+    setSaveMessage('Uploading...');
+
+    try {
+      const response = await fetch(`/api/documents?kind=${kind}`, { method: 'POST', body: formData });
+      if (response.status === 401) {
+        router.push('/admin/login');
+        return null;
+      }
+      const data = await response.json();
+      if (response.ok) {
+        setSaveMessage('File uploaded successfully! Click Save Changes to publish.');
+        return { url: data.url as string, fileName: data.fileName as string };
+      }
+      setSaveMessage(data.error || 'Upload failed');
+    } catch (error) {
+      setSaveMessage('Upload failed');
+    } finally {
+      input.value = '';
+      setTimeout(() => setSaveMessage(''), 5000);
+    }
+    return null;
+  };
+
+  const handleResumeUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const resume = await uploadPdf(e, 'resume');
+    if (resume) setContent((prev) => (prev ? { ...prev, resume } : prev));
+  };
+
+  const updateProject = (index: number, changes: Partial<PortfolioContent['projects'][number]>) =>
+    setContent((prev) =>
+      prev ? { ...prev, projects: prev.projects.map((p, i) => (i === index ? { ...p, ...changes } : p)) } : prev
+    );
+
+  const handleProjectUpload = async (e: ChangeEvent<HTMLInputElement>, index: number) => {
+    const document = await uploadPdf(e, 'project');
+    if (document) updateProject(index, { document });
+  };
+
   const handleLogout = async () => {
     await fetch('/api/auth/logout', { method: 'POST' });
     router.push('/admin/login');
@@ -166,6 +211,7 @@ export default function AdminDashboard() {
     { id: 'skills', label: 'Skills' },
     { id: 'experience', label: 'Experience' },
     { id: 'projects', label: 'Projects' },
+    { id: 'resume', label: 'Resume' },
     { id: 'contact', label: 'Contact' },
   ];
 
@@ -781,6 +827,31 @@ export default function AdminDashboard() {
                         className="w-full px-4 py-3 glass border border-gray-200 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
                       />
                     </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Project link</label>
+                      <input
+                        type="text"
+                        value={project.link || ''}
+                        placeholder="https://github.com/you/project"
+                        onChange={(e) => updateProject(projIndex, { link: e.target.value })}
+                        className="w-full px-4 py-3 glass border border-gray-200 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Project details (PDF, up to 4 MB)</label>
+                      {project.document?.url && (
+                        <div className="flex flex-wrap items-center gap-4 mb-3">
+                          <a href={project.document.url} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline">{project.document.fileName || 'Current file'}</a>
+                          <button type="button" onClick={() => updateProject(projIndex, { document: { url: '', fileName: '' } })} className="text-red-600 hover:underline">Remove file</button>
+                        </div>
+                      )}
+                      <input
+                        type="file"
+                        accept="application/pdf,.pdf"
+                        onChange={(e) => handleProjectUpload(e, projIndex)}
+                        className="w-full px-4 py-3 glass border border-gray-200 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                      />
+                    </div>
                   </div>
                 </div>
               ))}
@@ -794,6 +865,34 @@ export default function AdminDashboard() {
               >
                 + Add Project
               </button>
+            </div>
+          )}
+
+          {activeTab === 'resume' && (
+            <div className="space-y-6 animate-fade-in-up">
+              <h2 className="text-2xl font-bold gradient-text mb-6">Resume Section</h2>
+              <label className="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" checked={content.settings?.showResume ?? true} onChange={(e) => setTop('showResume', e.target.checked)} className="w-5 h-5 rounded border-gray-300 text-blue-600 focus:ring-blue-500" />
+                <span className="text-gray-800 dark:text-gray-200">Show resume buttons</span>
+              </label>
+              <div className="glass rounded-xl p-4 border border-gray-200 dark:border-gray-600">
+                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Resume (PDF, up to 4 MB)</label>
+                {content.resume?.url ? (
+                  <div className="flex flex-wrap items-center gap-4 mb-3">
+                    <a href={content.resume.url} target="_blank" rel="noopener noreferrer" className="text-blue-600 dark:text-blue-400 hover:underline">{content.resume.fileName || 'Current resume'}</a>
+                    <button type="button" onClick={() => setContent({ ...content, resume: { url: '', fileName: '' } })} className="text-red-600 hover:underline">Remove</button>
+                  </div>
+                ) : (
+                  <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">No resume uploaded yet. The resume buttons stay hidden until you add one.</p>
+                )}
+                <input
+                  type="file"
+                  accept="application/pdf,.pdf"
+                  onChange={handleResumeUpload}
+                  className="w-full px-4 py-3 glass border border-gray-200 dark:border-gray-600 rounded-lg dark:bg-gray-700 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
+                />
+                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Anyone visiting your site can open this file. Click Save Changes after uploading or removing it.</p>
+              </div>
             </div>
           )}
 
@@ -875,6 +974,7 @@ export default function AdminDashboard() {
                     { key: 'showSkills', label: 'Skills' },
                     { key: 'showExperience', label: 'Experience' },
                     { key: 'showProjects', label: 'Projects' },
+                    { key: 'showResume', label: 'Resume' },
                     { key: 'showContact', label: 'Contact' },
                   ].map((item) => (
                     <label key={item.key} className="flex items-center gap-3 cursor-pointer">

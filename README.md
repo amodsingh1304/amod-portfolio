@@ -50,6 +50,8 @@ The admin panel allows you to edit:
 - **About Section**: Personal background and information
 - **Skills**: Technical skill categories and individual skills
 - **Experience**: Work experience details and achievements
+- **Resume**: Upload a PDF (up to 4 MB, needs Supabase); it is stored in a public `resume` bucket created on first upload
+- **Project extras**: A project link and a details PDF (public `project-docs` bucket) for each project
 - **Projects**: Featured projects with descriptions and features
 - **Contact**: Email, location, and social media links
 

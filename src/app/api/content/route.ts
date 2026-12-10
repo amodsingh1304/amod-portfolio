@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { writeFile } from 'fs/promises';
 import { PortfolioContent, defaultContent, normalizeContent } from '@/lib/content';
 import { isAuthenticated } from '@/lib/session';
+import { deleteUnusedPdfs } from '@/lib/documentStore';
 import {
   CONTENT_FILE,
   ROW_ID,
@@ -97,6 +98,10 @@ export async function PUT(request: NextRequest) {
           500
         );
       }
+      await Promise.all([
+        deleteUnusedPdfs('resume', [content.resume?.url ?? '']),
+        deleteUnusedPdfs('project', content.projects.map((p) => p.document?.url ?? '')),
+      ]).catch((e) => console.error('Document cleanup error:', e));
       return jsonResponse({ success: true, stored: 'supabase' });
     }
 
