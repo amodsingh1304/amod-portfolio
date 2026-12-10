@@ -2,7 +2,6 @@
 
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { setAdminSession } from '@/lib/auth';
 
 export default function AdminLogin() {
   const [password, setPassword] = useState('');
@@ -28,7 +27,6 @@ export default function AdminLogin() {
       const data = await response.json();
 
       if (response.ok && data.success) {
-        setAdminSession();
         router.push('/admin/dashboard');
       } else {
         setError(data.error || 'Invalid password');

@@ -1,20 +1,18 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { writeFile, readFile } from 'fs/promises';
-import { join } from 'path';
-import { createClient } from '@supabase/supabase-js';
+import { writeFile } from 'fs/promises';
 import { PortfolioContent, defaultContent, normalizeContent } from '@/lib/content';
+import { isAuthenticated } from '@/lib/session';
+import {
+  CONTENT_FILE,
+  ROW_ID,
+  TABLE,
+  ensureContentFile,
+  readFromFile,
+  supabase,
+} from '@/lib/contentStore';
 
 export const dynamic = 'force-dynamic';
 export const fetchCache = 'force-no-store';
-
-const CONTENT_FILE = join(process.cwd(), 'public', 'content.json');
-const TABLE = 'portfolio_content';
-const ROW_ID = 1;
-
-const supabaseUrl = process.env.SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-const supabase =
-  supabaseUrl && supabaseKey ? createClient(supabaseUrl, supabaseKey) : null;
 
 const cacheHeaders = {
   'Cache-Control': 'no-store, max-age=0, must-revalidate',
@@ -22,21 +20,6 @@ const cacheHeaders = {
 
 function jsonResponse(body: any, status = 200) {
   return NextResponse.json(body, { status, headers: cacheHeaders });
-}
-
-async function ensureContentFile(): Promise<void> {
-  try {
-    await readFile(CONTENT_FILE, 'utf-8');
-  } catch (error) {
-    // File doesn't exist, create it with default content
-    await writeFile(CONTENT_FILE, JSON.stringify(defaultContent, null, 2), 'utf-8');
-  }
-}
-
-async function readFromFile(): Promise<PortfolioContent> {
-  await ensureContentFile();
-  const content = await readFile(CONTENT_FILE, 'utf-8');
-  return normalizeContent(JSON.parse(content));
 }
 
 export async function GET() {
@@ -78,6 +61,10 @@ export async function GET() {
 }
 
 export async function PUT(request: NextRequest) {
+  if (!isAuthenticated(request)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+
   try {
     const body = await request.json();
     const content: PortfolioContent = normalizeContent(body);
