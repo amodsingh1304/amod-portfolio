@@ -2,7 +2,6 @@
 
 import { useState, useEffect, ChangeEvent } from 'react';
 import { useRouter } from 'next/navigation';
-import { isAdminAuthenticated, logoutAdmin } from '@/lib/auth';
 import { PortfolioContent } from '@/lib/content';
 
 const CLOUDINARY_CLOUD_NAME = 'odccxlqr';
@@ -17,11 +16,9 @@ export default function AdminDashboard() {
   const [saveMessage, setSaveMessage] = useState('');
 
   useEffect(() => {
-    if (!isAdminAuthenticated()) {
-      router.push('/admin/login');
-      return;
-    }
-    loadContent();
+    fetch('/api/auth/session', { cache: 'no-store' })
+      .then((res) => (res.ok ? loadContent() : router.push('/admin/login')))
+      .catch(() => router.push('/admin/login'));
   }, [router]);
 
   const loadContent = async () => {
@@ -102,6 +99,8 @@ export default function AdminDashboard() {
       if (response.ok) {
         setSaveMessage('Content saved successfully!');
         setTimeout(() => setSaveMessage(''), 3000);
+      } else if (response.status === 401) {
+        router.push('/admin/login');
       } else {
         setSaveMessage('Failed to save content');
       }
@@ -141,8 +140,8 @@ export default function AdminDashboard() {
     }
   };
 
-  const handleLogout = () => {
-    logoutAdmin();
+  const handleLogout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
     router.push('/admin/login');
   };
 

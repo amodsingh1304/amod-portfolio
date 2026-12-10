@@ -68,7 +68,9 @@ The admin panel allows you to edit:
 - **Important**: Never commit `.env.local` to version control
 - **Password Security**: Use a strong, unique password for your admin panel
 - **Session Security**: Sessions automatically expire for security
-- **Content Storage**: Content is stored in `public/content.json`
+- **Server-checked sessions**: Login sets a signed, httpOnly cookie; saving content requires it
+- **Rate limits**: Login and contact requests are limited per IP (per server instance)
+- **Content Storage**: Content is stored in Supabase when configured, otherwise in `public/content.json`
 
 ## Deployment
 
@@ -79,7 +81,7 @@ npm start
 ```
 
 ### Environment Variables
-Make sure to set `ADMIN_PASSWORD` in your production environment variables.
+Set the variables listed in `.env.example` in your production environment. Admin login is disabled if `ADMIN_PASSWORD` is not set.
 
 ## Project Structure
 

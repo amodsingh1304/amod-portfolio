@@ -1,20 +1,48 @@
 import { NextRequest, NextResponse } from 'next/server';
 import nodemailer from 'nodemailer';
-import { readFile } from 'fs/promises';
-import { join } from 'path';
+import { clientIp, isRateLimited } from '@/lib/rateLimit';
+import { readContent } from '@/lib/contentStore';
+
+// Always read the latest saved email address.
+export const fetchCache = 'force-no-store';
+
+const EMAIL_PATTERN = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/;
+
+function escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function clean(value: unknown): string {
+  return typeof value === 'string' ? value.trim() : '';
+}
 
 export async function POST(request: NextRequest) {
   try {
-    const { name, email, message } = await request.json();
+    if (isRateLimited(`contact:${clientIp(request)}`, 5, 60 * 60 * 1000)) {
+      return NextResponse.json({ error: 'Too many messages. Try again later.' }, { status: 429 });
+    }
+
+    const body = await request.json();
+    const name = clean(body.name).replace(/[\r\n]+/g, ' ');
+    const email = clean(body.email);
+    const message = clean(body.message);
 
     if (!name || !email || !message) {
       return NextResponse.json({ error: 'Name, email, and message are required' }, { status: 400 });
     }
+    if (name.length > 100 || email.length > 254 || message.length > 5000) {
+      return NextResponse.json({ error: 'Input is too long' }, { status: 400 });
+    }
+    if (!EMAIL_PATTERN.test(email)) {
+      return NextResponse.json({ error: 'Invalid email address' }, { status: 400 });
+    }
 
-    const contentPath = join(process.cwd(), 'public', 'content.json');
-    const file = await readFile(contentPath, 'utf-8');
-    const data = JSON.parse(file);
-    const contactEmail = data?.contact?.email;
+    const contactEmail = (await readContent()).contact?.email;
 
     if (!contactEmail) {
       return NextResponse.json({ error: 'Contact email is not configured in admin' }, { status: 500 });
@@ -41,12 +69,12 @@ export async function POST(request: NextRequest) {
     });
 
     await transporter.sendMail({
-      from: `"${name}" <${smtpUser}>`,
+      from: { name, address: smtpUser },
       replyTo: email,
       to: contactEmail,
       subject: `New message from ${name}`,
       text: `From: ${name} <${email}>\n\n${message}`,
-      html: `<p><strong>From:</strong> ${name} &lt;${email}&gt;</p><p>${message.replace(/\n/g, '<br/>')}</p>`,
+      html: `<p><strong>From:</strong> ${escapeHtml(name)} &lt;${escapeHtml(email)}&gt;</p><p>${escapeHtml(message).replace(/\r?\n/g, '<br/>')}</p>`,
     });
 
     return NextResponse.json({ success: true });
