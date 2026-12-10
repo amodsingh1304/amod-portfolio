@@ -35,6 +35,11 @@ export interface PortfolioContent {
     description: string;
     technologies: string[];
     features: string[];
+    link?: string;
+    document?: {
+      url: string;
+      fileName: string;
+    };
   }>;
   contact: {
     email: string;
@@ -42,7 +47,12 @@ export interface PortfolioContent {
     github: string;
     linkedin: string;
   };
+  resume?: {
+    url: string;
+    fileName: string;
+  };
   settings?: {
+    showResume?: boolean;
     showHero?: boolean;
     showSkills?: boolean;
     showExperience?: boolean;
@@ -238,6 +248,13 @@ export const defaultContent: PortfolioContent = {
   }
 };
 
+// Keeps web links only; adds https:// when the scheme was left out.
+function webLink(value: unknown): string {
+  const link = typeof value === 'string' ? value.trim() : '';
+  if (!link || /^https?:\/\//i.test(link)) return link;
+  return /^[a-z][a-z0-9+.-]*:/i.test(link) ? '' : 'https://' + link;
+}
+
 export function normalizeContent(input: any): PortfolioContent {
   const data = input || {};
   const hero = data.hero || {};
@@ -273,14 +290,28 @@ export function normalizeContent(input: any): PortfolioContent {
       categories: Array.isArray(data.skills?.categories) ? data.skills.categories : [],
     },
     experience: Array.isArray(data.experience) ? data.experience : [],
-    projects: Array.isArray(data.projects) ? data.projects : [],
+    projects: Array.isArray(data.projects)
+      ? data.projects.map(({ demoLink, ...project }: any) => ({
+          ...project,
+          link: webLink(project.link),
+          document: {
+            url: webLink(project.document?.url),
+            fileName: project.document?.fileName ?? '',
+          },
+        }))
+      : [],
     contact: {
       email: data.contact?.email ?? '',
       location: data.contact?.location ?? '',
       github: data.contact?.github ?? '',
       linkedin: data.contact?.linkedin ?? '',
     },
+    resume: {
+      url: /^https?:\/\//.test(data.resume?.url ?? '') ? data.resume.url : '',
+      fileName: data.resume?.fileName ?? '',
+    },
     settings: {
+      showResume: data.settings?.showResume ?? true,
       showHero: data.settings?.showHero ?? data.settings?.showAbout ?? true,
       showSkills: data.settings?.showSkills ?? true,
       showExperience: data.settings?.showExperience ?? true,

@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
+import PdfViewer from '@/components/PdfViewer';
 import { PortfolioContent, defaultContent } from '@/lib/content';
 
 const iconStyles = [
@@ -48,6 +49,10 @@ export default function Home() {
   const [loaded, setLoaded] = useState(false);
   const [activeSection, setActiveSection] = useState('');
   const [logoOpen, setLogoOpen] = useState(false);
+  const [resumeOpen, setResumeOpen] = useState(false);
+  const closeResume = useCallback(() => setResumeOpen(false), []);
+  const [projectDoc, setProjectDoc] = useState<{ title: string; url: string; fileName: string } | null>(null);
+  const closeProjectDoc = useCallback(() => setProjectDoc(null), []);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [contactForm, setContactForm] = useState({ name: '', email: '', message: '' });
   const [contactStatus, setContactStatus] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
@@ -128,6 +133,8 @@ export default function Home() {
   const showExperience = settings.showExperience !== false;
   const showProjects = settings.showProjects !== false;
   const showContact = settings.showContact !== false;
+  const resume = content.resume;
+  const showResume = settings.showResume !== false && Boolean(resume?.url);
   const nameParts = hero.name.split(' ').filter(Boolean);
   const displayName = hero.name;
   const initials = nameParts.length > 1 ? `${nameParts[0][0]}${nameParts[nameParts.length - 1][0]}` : 'AS';
@@ -194,9 +201,15 @@ export default function Home() {
                   );
                 })}
               </ul>
+              {showResume && resume && (
+                <button type={'button'} onClick={() => setResumeOpen(true)} className={'px-4 py-1.5 rounded-full border border-amber-500/50 text-sm font-medium text-amber-300 hover:border-amber-400 hover:text-white transition'}>Resume</button>
+              )}
               <a href={'/admin/login'} target={'_blank'} rel={'noopener noreferrer'} className={'btn-shine px-4 py-1.5 rounded-full btn-gradient text-sm font-medium text-white hover:brightness-110 transition'}>Admin</a>
             </div>
             <div className={'flex md:hidden items-center gap-3'}>
+              {showResume && resume && (
+                <button type={'button'} onClick={() => setResumeOpen(true)} className={'px-4 py-1.5 rounded-full border border-amber-500/50 text-sm font-medium text-amber-300 hover:border-amber-400 hover:text-white transition'}>Resume</button>
+              )}
               <a href={'/admin/login'} target={'_blank'} rel={'noopener noreferrer'} className={'btn-shine px-4 py-1.5 rounded-full btn-gradient text-sm font-medium text-white hover:brightness-110 transition'}>Admin</a>
               <button
                 onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
@@ -248,6 +261,12 @@ export default function Home() {
         </div>
       )}
 
+      {resumeOpen && showResume && resume && (
+        <PdfViewer title={'Resume'} url={resume.url} fileName={resume.fileName} onClose={closeResume} />
+      )}
+
+      {projectDoc && <PdfViewer {...projectDoc} onClose={closeProjectDoc} />}
+
       {showHero && (
       <section id={'about'} className={'pt-28 pb-20 md:pt-40 md:pb-32 hero-glow'}>
         <div className={'container-p'}>
@@ -296,10 +315,22 @@ export default function Home() {
                 </div>
               )}
             </div>
-            {showHeroButtons && (
+            {(showHeroButtons || showResume) && (
               <div className={'flex flex-wrap gap-4 mb-10'}>
+                {showResume && resume && (
+                  <div className={'inline-flex rounded-lg border border-amber-500/60 overflow-hidden'}>
+                    <button type={'button'} onClick={() => setResumeOpen(true)} className={'inline-flex items-center px-6 py-3 text-amber-300 font-medium hover:bg-amber-500/10 hover:text-white transition'}>View resume</button>
+                    <a href={resume.url + '?download=' + encodeURIComponent(resume.fileName || 'resume.pdf')} aria-label={'Download resume'} title={'Download resume'} className={'inline-flex items-center px-4 border-l border-amber-500/60 text-amber-300 hover:bg-amber-500/10 hover:text-white transition'}>
+                      <svg viewBox={'0 0 24 24'} fill={'none'} stroke={'currentColor'} strokeWidth={'2'} strokeLinecap={'round'} strokeLinejoin={'round'} className={'w-5 h-5'}><path d={'M12 4v12m0 0l-5-5m5 5l5-5M5 20h14'} /></svg>
+                    </a>
+                  </div>
+                )}
+                {showHeroButtons && (
+                <>
                 <a href={'#projects'} className={'btn-shine inline-flex items-center px-6 py-3 rounded-lg btn-gradient text-white font-medium hover:brightness-110 transition'}>View projects</a>
                 <a href={'#contact'} className={'btn-shine inline-flex items-center px-6 py-3 rounded-lg border border-orange-500/50 text-violet-300 font-medium hover:border-orange-400 hover:text-white transition'}>Get in touch</a>
+                </>
+                )}
               </div>
             )}
           </div>
@@ -416,6 +447,16 @@ export default function Home() {
                     <span key={i} className={'text-xs px-3 py-1.5 rounded-full bg-slate-800/80 text-slate-300 border border-slate-700 group-hover:border-amber-500/40 group-hover:text-amber-300 transition-colors'}>{tech}</span>
                   ))}
                 </div>
+                {(project.link || project.document?.url) && (
+                  <div className={'relative z-10 flex flex-wrap gap-3 mt-5'}>
+                    {project.link && (
+                      <a href={project.link} target={'_blank'} rel={'noopener noreferrer'} className={'px-4 py-1.5 rounded-full border border-amber-500/50 text-sm font-medium text-amber-300 hover:border-amber-400 hover:text-white transition'}>Project link ↗</a>
+                    )}
+                    {project.document?.url && (
+                      <button type={'button'} onClick={() => setProjectDoc({ title: project.title, url: project.document!.url, fileName: project.document!.fileName })} className={'px-4 py-1.5 rounded-full border border-amber-500/50 text-sm font-medium text-amber-300 hover:border-amber-400 hover:text-white transition'}>View project details</button>
+                    )}
+                  </div>
+                )}
               </div>
             ))}
           </div>
