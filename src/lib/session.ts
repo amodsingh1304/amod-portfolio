@@ -11,8 +11,9 @@ type CookieReader = { get(name: string): { value: string } | undefined };
 export function authConfigError(): string | null {
   if (!process.env.ADMIN_PASSWORD) return 'ADMIN_PASSWORD is not set';
   const secret = process.env.SESSION_SECRET ?? '';
+  if (!secret) return 'SESSION_SECRET is not set in this environment';
   if (secret.length < MIN_SECRET_LENGTH) {
-    return `SESSION_SECRET must be at least ${MIN_SECRET_LENGTH} characters`;
+    return `SESSION_SECRET is ${secret.length} characters long; it must be at least ${MIN_SECRET_LENGTH}`;
   }
   return null;
 }
