@@ -1,0 +1,213 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import AboutEditor from '@/components/admin/AboutEditor';
+import ContactEditor from '@/components/admin/ContactEditor';
+import ExperienceEditor from '@/components/admin/ExperienceEditor';
+import ProjectsEditor from '@/components/admin/ProjectsEditor';
+import ResumeEditor from '@/components/admin/ResumeEditor';
+import SkillsEditor from '@/components/admin/SkillsEditor';
+import { UnauthorizedError, logoutRequest, saveContentRequest, uploadRequest } from '@/components/admin/api';
+import type { ContentUpdater, EditorProps } from '@/components/admin/types';
+import type { DocumentRef, PortfolioContent } from '@/lib/content/schema';
+import type { UploadKind } from '@/lib/uploads';
+
+const TABS = [
+  { id: 'about', label: 'About', Editor: AboutEditor },
+  { id: 'skills', label: 'Skills', Editor: SkillsEditor },
+  { id: 'experience', label: 'Experience', Editor: ExperienceEditor },
+  { id: 'projects', label: 'Projects', Editor: ProjectsEditor },
+  { id: 'resume', label: 'Resume', Editor: ResumeEditor },
+  { id: 'contact', label: 'Contact', Editor: ContactEditor },
+] as const;
+
+type TabId = (typeof TABS)[number]['id'];
+type Notice = { kind: 'success' | 'error' | 'info'; text: string };
+
+type Props = { initialContent: PortfolioContent; uploadsEnabled: boolean };
+
+export default function AdminDashboard({ initialContent, uploadsEnabled }: Props) {
+  const router = useRouter();
+  const [content, setContent] = useState(initialContent);
+  const [savedContent, setSavedContent] = useState(initialContent);
+  const [activeTab, setActiveTab] = useState<TabId>('about');
+  const [saving, setSaving] = useState(false);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const tabRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
+  const unsaved = content !== savedContent;
+
+  // Success messages fade out; errors stay until the next action.
+  useEffect(() => {
+    if (notice?.kind !== 'success') return;
+    const timer = setTimeout(() => setNotice(null), 4000);
+    return () => clearTimeout(timer);
+  }, [notice]);
+
+  // Warn before leaving with unsaved edits.
+  useEffect(() => {
+    if (!unsaved) return;
+    const onBeforeUnload = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => window.removeEventListener('beforeunload', onBeforeUnload);
+  }, [unsaved]);
+
+  const handleError = useCallback(
+    (error: unknown) => {
+      if (error instanceof UnauthorizedError) {
+        router.replace('/admin/login');
+        return;
+      }
+      setNotice({ kind: 'error', text: error instanceof Error ? error.message : 'Something went wrong' });
+    },
+    [router],
+  );
+
+  const update: ContentUpdater = useCallback((recipe) => setContent(recipe), []);
+
+  const upload = useCallback(
+    async (kind: UploadKind, file: File): Promise<DocumentRef | null> => {
+      setNotice({ kind: 'info', text: 'Uploading…' });
+      try {
+        const uploaded = await uploadRequest(kind, file);
+        setNotice({ kind: 'success', text: 'File uploaded. Click Save changes to publish it.' });
+        return uploaded;
+      } catch (error) {
+        handleError(error);
+        return null;
+      }
+    },
+    [handleError],
+  );
+
+  async function save() {
+    setSaving(true);
+    setNotice(null);
+    try {
+      const saved = await saveContentRequest(content);
+      setContent(saved);
+      setSavedContent(saved);
+      setNotice({ kind: 'success', text: 'Changes saved and published.' });
+    } catch (error) {
+      handleError(error);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function logout() {
+    if (unsaved && !window.confirm('You have unsaved changes. Log out anyway?')) return;
+    await logoutRequest();
+    router.replace('/admin/login');
+    router.refresh();
+  }
+
+  // Arrow keys move between tabs, as the WAI-ARIA tabs pattern expects.
+  function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const offset = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    if (!offset) return;
+    event.preventDefault();
+    const next = TABS[(index + offset + TABS.length) % TABS.length].id;
+    setActiveTab(next);
+    tabRefs.current[next]?.focus();
+  }
+
+  const editorProps: EditorProps = { content, update, upload, uploadsEnabled };
+  const { Editor } = TABS.find((tab) => tab.id === activeTab)!;
+
+  return (
+    <div className="min-h-screen">
+      <header className="sticky top-0 z-20 border-b border-white/10 bg-canvas/90 backdrop-blur-sm">
+        <div className="container-p flex flex-wrap items-center justify-between gap-4 py-4">
+          <div className="flex items-center gap-4">
+            <h1 className="text-gradient-primary text-2xl font-bold">Admin Dashboard</h1>
+            <a
+              href="/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-sm text-slate-400 hover:text-amber-300"
+            >
+              View site ↗
+            </a>
+          </div>
+          <div className="flex items-center gap-3">
+            {unsaved && <span className="text-sm text-amber-300">Unsaved changes</span>}
+            <button
+              type="button"
+              onClick={save}
+              disabled={saving || !unsaved}
+              className="btn-gradient rounded-lg px-4 py-2 font-medium text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              {saving ? 'Saving…' : 'Save changes'}
+            </button>
+            <button
+              type="button"
+              onClick={logout}
+              className="rounded-lg border border-red-500/50 px-4 py-2 font-medium text-red-300 transition hover:bg-red-500/10"
+            >
+              Log out
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div
+        role="status"
+        aria-live="polite"
+        className={`fixed right-6 top-24 z-30 max-w-md rounded-lg border px-5 py-3 shadow-xl transition ${
+          notice ? 'opacity-100' : 'pointer-events-none opacity-0'
+        } ${
+          notice?.kind === 'error'
+            ? 'border-red-500/50 bg-red-950/90 text-red-200'
+            : notice?.kind === 'success'
+              ? 'border-emerald-500/50 bg-emerald-950/90 text-emerald-200'
+              : 'border-slate-600 bg-surface text-slate-200'
+        }`}
+      >
+        {notice?.text}
+      </div>
+
+      <main className="container-p py-8">
+        <div
+          role="tablist"
+          aria-label="Content sections"
+          className="mb-8 flex flex-wrap gap-2 rounded-xl bg-surface/60 p-2"
+        >
+          {TABS.map((tab, index) => {
+            const selected = tab.id === activeTab;
+            return (
+              <button
+                key={tab.id}
+                ref={(element) => {
+                  tabRefs.current[tab.id] = element;
+                }}
+                type="button"
+                role="tab"
+                id={`tab-${tab.id}`}
+                aria-selected={selected}
+                aria-controls={`panel-${tab.id}`}
+                tabIndex={selected ? 0 : -1}
+                onClick={() => setActiveTab(tab.id)}
+                onKeyDown={(event) => onTabKeyDown(event, index)}
+                className={`rounded-lg px-4 py-2 font-medium transition ${
+                  selected ? 'btn-gradient text-white shadow-lg' : 'text-slate-300 hover:bg-white/5'
+                }`}
+              >
+                {tab.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <section
+          role="tabpanel"
+          id={`panel-${activeTab}`}
+          aria-labelledby={`tab-${activeTab}`}
+          className="rounded-2xl border border-white/10 bg-canvas/60 p-6"
+        >
+          <Editor {...editorProps} />
+        </section>
+      </main>
+    </div>
+  );
+}

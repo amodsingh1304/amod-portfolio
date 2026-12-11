@@ -1,147 +1,108 @@
-# Amod Kumar Singh - Portfolio
+# Amod Kumar Singh — Portfolio
 
-A professional portfolio website built with Next.js, React, and Tailwind CSS, featuring a password-protected admin panel for content management.
+A personal portfolio built with Next.js (App Router), React and Tailwind CSS, with a password-protected admin panel for editing every section without a redeploy.
 
 ## Features
 
-- **Professional Portfolio**: Java Backend & AI/Cloud Integration focused
-- **Admin Panel**: Password-protected content management system
-- **Dynamic Content**: Edit all portfolio sections from the admin panel
-- **Responsive Design**: Works on all devices
-- **Dark Mode Support**: Automatic theme switching
-- **Modern UI**: Clean, professional design
+- **Fast, indexable public page.** Rendered on the server and cached (ISR). Saving in the admin panel refreshes it immediately.
+- **Admin panel.** Edit the about text, skills, experience, projects, resume and contact details. Show, hide and reorder any section or item, and upload a profile photo, a resume and project PDFs.
+- **Contact form.** Sends email over SMTP, with validation, a spam trap and rate limiting.
+- **SEO.** Per-page metadata, Open Graph image, `sitemap.xml`, `robots.txt` and a favicon.
+- **Security.** Signed httpOnly session cookie, server-side route protection, same-origin checks, zod validation of all input, URL sanitizing, file-type sniffing on uploads, rate limits and strict security headers (CSP, HSTS, frame denial).
 
-## Setup Instructions
+## Tech stack
 
-### 1. Install Dependencies
+Next.js 16 · React 19 · TypeScript (strict) · Tailwind CSS 3 · zod · Supabase (Postgres + Storage) · Nodemailer · Vitest · Playwright
+
+## Getting started
+
+Requires Node.js 20.9 or newer.
+
 ```bash
 npm install
+cp .env.example .env.local   # then fill in the values
+npm run dev                  # http://localhost:3000
 ```
 
-### 2. Set Admin Password
-Create a `.env.local` file in the root directory:
+Without Supabase settings, development saves content to `.data/content.json` and file uploads are disabled. The admin panel is at `/admin`.
+
+## Environment variables
+
+| Variable                                             | Required         | Purpose                                                                                          |
+| ---------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------ |
+| `ADMIN_PASSWORD`                                     | yes              | Admin panel password.                                                                            |
+| `SESSION_SECRET`                                     | yes              | 32+ random characters that sign admin sessions. Changing it, or the password, logs everyone out. |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`          | production       | Content storage and file uploads. Server-only; never exposed to the browser.                     |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`   | for contact form | Outgoing mail. Gmail needs an App Password.                                                      |
+| `NEXT_PUBLIC_SITE_URL`                               | recommended      | Public URL for canonical links, sitemap and social cards (auto-detected on Vercel).              |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | optional         | Shared rate limits across serverless instances. Otherwise limits are per instance.               |
+
+Generate a session secret:
+
 ```bash
-# Copy from .env.example
-cp .env.example .env.local
+node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 ```
 
-Edit `.env.local` and set your secure password:
-```env
-ADMIN_PASSWORD=your_secure_password_here
-```
+## Supabase setup
 
-### 3. Run Development Server
-```bash
-npm run dev
-```
+1. Create a project and copy the **Project URL** and **service_role** key into the environment.
+2. In **SQL Editor**, run [`supabase/schema.sql`](supabase/schema.sql). It creates the `portfolio_content` table (with Row Level Security on) and the public `resume`, `project-docs` and `images` buckets.
+3. Log in to `/admin` and click **Save changes** once to store the initial content.
 
-Your portfolio will be available at `http://localhost:3000`
+Until the first save, the site shows the bundled content in [`src/lib/content/seed.json`](src/lib/content/seed.json).
 
-## Admin Panel Usage
+## Scripts
 
-### Access Admin Panel
-1. Navigate to `http://localhost:3000/admin/login`
-2. Enter your admin password (set in `.env.local`)
-3. You'll be redirected to the admin dashboard
+| Command                           | What it does                                                                                                                                                           |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run dev`                     | Development server.                                                                                                                                                    |
+| `npm run build` / `npm start`     | Production build and server.                                                                                                                                           |
+| `npm run lint`                    | ESLint (Next.js core-web-vitals + TypeScript rules).                                                                                                                   |
+| `npm run typecheck`               | Generates route types and runs `tsc`.                                                                                                                                  |
+| `npm run format` / `format:check` | Prettier.                                                                                                                                                              |
+| `npm test`                        | Unit tests (Vitest).                                                                                                                                                   |
+| `npm run test:e2e`                | Browser smoke tests (Playwright) against a production build. Run `npx playwright install chromium` once first, or set `PW_CHANNEL=msedge` to use an installed browser. |
+| `npm run check`                   | Typecheck, lint, format check and unit tests together.                                                                                                                 |
 
-### Edit Content
-The admin panel allows you to edit:
-- **Hero Section**: Name, title, and description
-- **About Section**: Personal background and information
-- **Skills**: Technical skill categories and individual skills
-- **Experience**: Work experience details and achievements
-- **Resume**: Upload a PDF (up to 4 MB, needs Supabase); it is stored in a public `resume` bucket created on first upload
-- **Project extras**: A project link and a details PDF (public `project-docs` bucket) for each project
-- **Projects**: Featured projects with descriptions and features
-- **Contact**: Email, location, and social media links
+CI runs all of these on every push and pull request (`.github/workflows/ci.yml`).
 
-### Save Changes
-- Click "Save Changes" button to persist your edits
-- Changes are saved to `public/content.json`
-- The portfolio automatically updates with new content
-
-### Session Management
-- Admin sessions expire after 24 hours
-- Click "Logout" to end your session immediately
-- Only you can access the admin panel with the correct password
-
-## Security Notes
-
-- **Important**: Never commit `.env.local` to version control
-- **Password Security**: Use a strong, unique password for your admin panel
-- **Session Security**: Sessions automatically expire for security
-- **Server-checked sessions**: Login sets a signed, httpOnly cookie; saving content requires it
-- **Rate limits**: Login and contact requests are limited per IP (per server instance)
-- **Content Storage**: Content is stored in Supabase when configured, otherwise in `public/content.json`
-
-## Deployment
-
-### Build for Production
-```bash
-npm run build
-npm start
-```
-
-### Environment Variables
-Set the variables listed in `.env.example` in your production environment. Admin login is disabled if `ADMIN_PASSWORD` is not set.
-
-## Project Structure
+## Project structure
 
 ```
-portfolio/
-├── src/
-│   ├── app/
-│   │   ├── admin/          # Admin panel routes
-│   │   │   ├── login/      # Admin login page
-│   │   │   └── dashboard/  # Admin dashboard
-│   │   ├── api/
-│   │   │   └── content/    # Content API endpoints
-│   │   ├── layout.tsx      # Root layout
-│   │   ├── page.tsx        # Home page
-│   │   └── globals.css     # Global styles
-│   ├── components/         # React components
-│   │   ├── Hero.tsx
-│   │   ├── About.tsx
-│   │   ├── Skills.tsx
-│   │   ├── Experience.tsx
-│   │   ├── Projects.tsx
-│   │   ├── Architecture.tsx
-│   │   ├── Contact.tsx
-│   │   ├── Header.tsx
-│   │   └── Footer.tsx
-│   └── lib/
-│       ├── auth.ts         # Authentication logic
-│       └── content.ts      # Content types and defaults
-├── public/
-│   └── content.json        # Dynamic content storage
-└── package.json
+src/
+├── app/
+│   ├── page.tsx                 # Public page (server component, ISR)
+│   ├── layout.tsx               # Root layout, fonts, base metadata
+│   ├── opengraph-image.tsx      # Social preview image
+│   ├── robots.ts, sitemap.ts    # SEO routes
+│   ├── admin/                   # Login and dashboard pages
+│   └── api/
+│       ├── auth/login, logout   # Session cookie
+│       ├── content/             # PUT: validate and publish content
+│       ├── uploads/             # POST: resume, project PDFs, profile photo
+│       └── contact/             # POST: contact form email
+├── components/
+│   ├── sections/                # Public page sections (server components)
+│   ├── site/                    # Interactive pieces: header, PDF viewer, contact form
+│   ├── admin/                   # Dashboard, editors, form fields
+│   └── ui/                      # Icons, modal behaviour
+├── lib/
+│   ├── content/                 # Schema (zod), storage, view helpers, seed content
+│   ├── session.ts               # Signed session tokens
+│   ├── rateLimit.ts, http.ts    # Request guards
+│   ├── storage.ts, uploads.ts   # Supabase Storage
+│   └── mailer.ts, contact.ts    # Contact form
+└── proxy.ts                     # Redirects for /admin routes
+supabase/schema.sql              # Database and storage setup
+tests/unit, e2e/                 # Vitest and Playwright tests
 ```
 
-## Customization
+## Deployment (Vercel)
 
-### Update Placeholder Links
-Replace placeholder URLs in the admin panel:
-- GitHub profile URL
-- LinkedIn profile URL
-- Email address
-- Resume download link
-
-### Add Resume
-1. Place your resume PDF in the `public/` folder
-2. Update the "Download Resume" button in `Hero.tsx` to link to your resume
-
-## Technologies Used
-
-- **Next.js 14**: React framework with App Router
-- **React 18**: UI library
-- **TypeScript**: Type safety
-- **Tailwind CSS**: Styling
-- **Lucide React**: Icons
+1. Import the repository in Vercel.
+2. Add the environment variables above for **Production** (and Preview if you use it).
+3. Deploy. Content edits in the admin panel go live without a redeploy.
 
 ## License
 
-This project is for personal portfolio use.
-
-## Support
-
-For issues or questions, please contact through the portfolio contact section.
+Personal portfolio. All rights reserved.

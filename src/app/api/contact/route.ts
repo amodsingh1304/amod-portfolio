@@ -1,85 +1,45 @@
-import { NextRequest, NextResponse } from 'next/server';
-import nodemailer from 'nodemailer';
-import { clientIp, isRateLimited } from '@/lib/rateLimit';
-import { readContent } from '@/lib/contentStore';
+import { NextResponse, type NextRequest } from 'next/server';
+import { contactMessageSchema } from '@/lib/contact';
+import { readContent } from '@/lib/content/store';
+import { HttpError, NO_STORE, isSameOrigin, jsonError, readJson, tooManyRequests } from '@/lib/http';
+import { isMailConfigured, sendContactMessage } from '@/lib/mailer';
+import { clientIp, rateLimit } from '@/lib/rateLimit';
 
-// Always read the latest saved email address.
-export const fetchCache = 'force-no-store';
-
-const EMAIL_PATTERN = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/;
-
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
-
-function clean(value: unknown): string {
-  return typeof value === 'string' ? value.trim() : '';
-}
+const UNAVAILABLE = 'The contact form is unavailable right now. Please reach out by email or LinkedIn.';
 
 export async function POST(request: NextRequest) {
+  if (!isSameOrigin(request)) return jsonError('Forbidden', 403);
+
+  let body: unknown;
   try {
-    if (isRateLimited(`contact:${clientIp(request)}`, 5, 60 * 60 * 1000)) {
-      return NextResponse.json({ error: 'Too many messages. Try again later.' }, { status: 429 });
+    body = await readJson(request, 16 * 1024);
+  } catch (error) {
+    if (error instanceof HttpError) return jsonError(error.message, error.status);
+    throw error;
+  }
+
+  // Hidden "website" field: people never see it, simple bots fill it in.
+  if ((body as { website?: unknown } | null)?.website) {
+    return NextResponse.json({ success: true }, { headers: NO_STORE });
+  }
+
+  const parsed = contactMessageSchema.safeParse(body);
+  if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'Invalid message', 400);
+
+  const limit = await rateLimit(`contact:${clientIp(request)}`, 5, 60 * 60 * 1000);
+  if (limit.limited) return tooManyRequests('Too many messages. Please try again later.', limit);
+
+  try {
+    const recipient = (await readContent()).contact.email;
+    if (!recipient || !isMailConfigured()) {
+      console.error('Contact form is not configured: set a contact email in admin and SMTP_PASS.');
+      return jsonError(UNAVAILABLE, 503);
     }
 
-    const body = await request.json();
-    const name = clean(body.name).replace(/[\r\n]+/g, ' ');
-    const email = clean(body.email);
-    const message = clean(body.message);
-
-    if (!name || !email || !message) {
-      return NextResponse.json({ error: 'Name, email, and message are required' }, { status: 400 });
-    }
-    if (name.length > 100 || email.length > 254 || message.length > 5000) {
-      return NextResponse.json({ error: 'Input is too long' }, { status: 400 });
-    }
-    if (!EMAIL_PATTERN.test(email)) {
-      return NextResponse.json({ error: 'Invalid email address' }, { status: 400 });
-    }
-
-    const contactEmail = (await readContent()).contact?.email;
-
-    if (!contactEmail) {
-      return NextResponse.json({ error: 'Contact email is not configured in admin' }, { status: 500 });
-    }
-
-    const smtpPass = process.env.SMTP_PASS;
-
-    if (!smtpPass) {
-      return NextResponse.json({ error: 'Email password is not configured' }, { status: 500 });
-    }
-
-    const host = process.env.SMTP_HOST || 'smtp.gmail.com';
-    const port = Number(process.env.SMTP_PORT) || 587;
-    const smtpUser = process.env.SMTP_USER || contactEmail;
-
-    const transporter = nodemailer.createTransport({
-      host,
-      port,
-      secure: port === 465,
-      auth: {
-        user: smtpUser,
-        pass: smtpPass,
-      },
-    });
-
-    await transporter.sendMail({
-      from: { name, address: smtpUser },
-      replyTo: email,
-      to: contactEmail,
-      subject: `New message from ${name}`,
-      text: `From: ${name} <${email}>\n\n${message}`,
-      html: `<p><strong>From:</strong> ${escapeHtml(name)} &lt;${escapeHtml(email)}&gt;</p><p>${escapeHtml(message).replace(/\r?\n/g, '<br/>')}</p>`,
-    });
-
-    return NextResponse.json({ success: true });
+    await sendContactMessage(recipient, parsed.data);
+    return NextResponse.json({ success: true }, { headers: NO_STORE });
   } catch (error) {
     console.error('Contact form error:', error);
-    return NextResponse.json({ error: 'Failed to send message' }, { status: 500 });
+    return jsonError('Your message could not be sent. Please try again in a moment.', 502);
   }
 }

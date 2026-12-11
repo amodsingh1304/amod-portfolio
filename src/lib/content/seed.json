@@ -1,0 +1,200 @@
+{
+  "hero": {
+    "name": "Amod Kumar Singh",
+    "title": "Software Developer | Java Backend & AI/Cloud Integration",
+    "headline": "Building verification systems that people can actually trust.",
+    "logo": ""
+  },
+  "about": {
+    "content": "I'm a Software Developer with a B.Tech in Computer Science Engineering (2021–2025). Currently working at Qualtech Edge Pvt. Ltd., I specialize in Java backend development and AI/cloud integration.\n\nMy expertise lies in building scalable backend services using Spring Boot, REST APIs, and microservices architecture. I've developed comprehensive KYC and AI verification platforms that integrate with AWS and Azure services for face verification, voice verification, OCR, and sentiment analysis.\n\nI'm passionate about creating secure, efficient systems that solve real-world problems. My work focuses on backend development, cloud integration, and implementing AI-powered verification solutions for enterprise applications.\n\nI'm passionate about creating secure, efficient systems that solve real-world problems. My work focuses on backend development, cloud integration, and implementing AI-powered verification solutions for enterprise applications.\n\nI'm passionate about creating secure, efficient systems that solve real-world problems. My work focuses on backend development, cloud integration, and implementing AI-powered verification solutions for enterprise applications.\n\nI'm passionate about creating secure, efficient systems that solve real-world problems. My work focuses on backend development, cloud integration, and implementing AI-powered verification solutions for enterprise applications.",
+    "statistics": {
+      "years": "0.6+",
+      "projects": "4+",
+      "technologies": "15+",
+      "satisfaction": "100%"
+    }
+  },
+  "skills": {
+    "categories": [
+      {
+        "id": "f0c54a0a-864e-4cec-9979-49ab850adacb",
+        "title": "Backend Development",
+        "skills": ["Java", "Spring Boot", "REST APIs", "Microservices", "JPA/Hibernate"],
+        "visible": true
+      },
+      {
+        "id": "57d26faa-6eec-4f4d-b9e4-c7124430895a",
+        "title": "Frontend Development",
+        "skills": ["Next.js", "JavaScript", "HTML", "Tailwind CSS"],
+        "visible": true
+      },
+      {
+        "id": "b08a7b33-b4f4-42de-81cc-94576bc0d815",
+        "title": "Database",
+        "skills": ["PostgreSQL", "MySQL", "Redis"],
+        "visible": true
+      },
+      {
+        "id": "a7723600-a9a8-47ab-b066-506a9b93bf60",
+        "title": "Cloud & AI",
+        "skills": ["AWS", "Azure", "AWS Rekognition", "Gemini", "ONNX Runtime"],
+        "visible": true
+      },
+      {
+        "id": "c56acefd-a516-4642-8e8b-646362fa8fc8",
+        "title": "Security",
+        "skills": ["JWT", "Keycloak"],
+        "visible": true
+      },
+      {
+        "id": "e8d475c1-9c29-4ebb-a547-20c070433e88",
+        "title": "Tools & DevOps",
+        "skills": ["Git", "Maven", "Docker", "Postman", "Nginx"],
+        "visible": true
+      }
+    ]
+  },
+  "experience": [
+    {
+      "id": "7b115c92-e451-4300-9f6a-5887c2e3c5e2",
+      "company": "Qualtech Edge Pvt.Ltd",
+      "position": "Software Developer",
+      "project": "Customer Connect — KYC & AI Verification Platform",
+      "period": "Nov-2025 To Sep-2026",
+      "description": [
+        "Developed Spring Boot microservices for scalable backend architecture",
+        "Built comprehensive KYC APIs for customer verification workflows",
+        "Created Property Inspection API for shop, factory, and billboard analysis",
+        "Implemented self, field, and agent verification systems",
+        "Developed HTML verification reports with dynamic content generation",
+        "Integrated face verification using AWS Rekognition and custom AI models",
+        "Built voice verification system with speaker identification and anti-spoofing",
+        "Implemented sentiment analysis for customer interaction insights",
+        "Integrated AWS and Azure services for cloud-based AI processing",
+        "Set up Twilio integration for communication services"
+      ],
+      "technologies": ["Java", "Spring Boot", "PostgreSQL", "AWS", "Azure", "React", "Redis", "Keycloak"],
+      "visible": true
+    }
+  ],
+  "projects": [
+    {
+      "id": "718c67eb-bcf8-443d-a352-ae7cc83d4a7f",
+      "title": "Customer Connect — KYC & AI Verification Platform",
+      "description": "Comprehensive KYC and AI-powered verification platform for customer onboarding and identity verification",
+      "technologies": ["Java", "Spring Boot", "PostgreSQL", "AWS", "Azure", "React", "Redis", "Keycloak"],
+      "features": [
+        "Spring Boot microservices architecture",
+        "REST APIs for verification workflows",
+        "Multi-tenant authentication with JWT/Keycloak",
+        "Face verification with AWS Rekognition",
+        "Voice verification with speaker identification",
+        "OCR for document processing",
+        "Sentiment analysis integration",
+        "HTML report generation"
+      ],
+      "link": "",
+      "document": {
+        "url": "",
+        "fileName": ""
+      },
+      "visible": true
+    },
+    {
+      "id": "bea5254c-3d4b-4487-b536-3cee643a9cdd",
+      "title": "AI Property Inspection System",
+      "description": "Property analysis platform using AI for shop, factory, and billboard inspection with automated reporting",
+      "technologies": ["Java", "Spring Boot", "PostgreSQL", "AWS AI Services", "React"],
+      "features": [
+        "Shop analysis and classification",
+        "Factory inspection workflows",
+        "Billboard analysis and verification",
+        "Evidence upload and management",
+        "AI-powered property analysis",
+        "Automated HTML report generation",
+        "Property Inspection API development"
+      ],
+      "link": "",
+      "document": {
+        "url": "",
+        "fileName": ""
+      },
+      "visible": true
+    },
+    {
+      "id": "9b438965-5cfe-4b0f-9a22-3d4e2646efa6",
+      "title": "Face Verification & Consistency System",
+      "description": "Advanced face verification system ensuring identity consistency across verification processes",
+      "technologies": ["AWS Rekognition", "Java", "Spring Boot", "React", "AI/ML"],
+      "features": [
+        "Reference image management",
+        "Video and image verification",
+        "Face detection and recognition",
+        "Same-face consistency checking",
+        "Background and object analysis",
+        "Anti-spoofing measures",
+        "Real-time verification processing"
+      ],
+      "link": "",
+      "document": {
+        "url": "",
+        "fileName": ""
+      },
+      "visible": true
+    },
+    {
+      "id": "327e193a-a948-4476-8ec0-6060c4d77798",
+      "title": "Voice Verification System",
+      "description": "Speaker verification and identification system using advanced voice analysis",
+      "technologies": ["Python", "SpeechBrain", "ONNX Runtime", "Java", "Spring Boot"],
+      "features": [
+        "Voice enrollment and registration",
+        "Speaker verification workflows",
+        "Speaker identification",
+        "Anti-spoofing protection",
+        "Voice biometric analysis",
+        "ONNX Runtime for model deployment",
+        "Integration with verification platform"
+      ],
+      "link": "",
+      "document": {
+        "url": "",
+        "fileName": ""
+      },
+      "visible": true
+    }
+  ],
+  "contact": {
+    "email": "amodsingh1304@gmail.com",
+    "location": "Noida, Uttar Pradesh",
+    "github": "https://github.com/amodsingh1304",
+    "linkedin": "https://www.linkedin.com/in/amod-singh-508077266/"
+  },
+  "resume": {
+    "url": "",
+    "fileName": ""
+  },
+  "settings": {
+    "showHero": true,
+    "showSkills": true,
+    "showExperience": true,
+    "showProjects": true,
+    "showContact": true,
+    "showResume": true,
+    "hero": {
+      "showName": true,
+      "showHeadline": true,
+      "showTitle": true,
+      "showContent": true,
+      "showStatistics": true,
+      "showLogo": true,
+      "showButtons": true
+    },
+    "contact": {
+      "showEmail": true,
+      "showLocation": true,
+      "showGithub": true,
+      "showLinkedin": true
+    }
+  }
+}
