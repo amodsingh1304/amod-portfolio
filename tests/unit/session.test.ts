@@ -3,9 +3,11 @@ import {
   SESSION_COOKIE,
   SESSION_MAX_AGE_SECONDS,
   authConfigError,
-  checkPassword,
+  matchesEnvPassword,
   createSessionToken,
   isAuthenticated,
+  isSessionCurrent,
+  sessionIssuedAt,
   sessionCookieOptions,
   verifySessionToken,
 } from '@/lib/session';
@@ -29,7 +31,7 @@ describe('configuration', () => {
   it('requires a password', () => {
     vi.stubEnv('ADMIN_PASSWORD', '');
     expect(authConfigError()).toMatch(/ADMIN_PASSWORD/);
-    expect(checkPassword('')).toBe(false);
+    expect(matchesEnvPassword('')).toBe(false);
   });
 
   it('requires a long session secret', () => {
@@ -39,13 +41,13 @@ describe('configuration', () => {
   });
 });
 
-describe('checkPassword', () => {
+describe('matchesEnvPassword', () => {
   it('accepts only the exact password', () => {
-    expect(checkPassword('correct horse battery staple')).toBe(true);
-    expect(checkPassword('correct horse battery stapl')).toBe(false);
-    expect(checkPassword('')).toBe(false);
-    expect(checkPassword(undefined)).toBe(false);
-    expect(checkPassword(['correct horse battery staple'])).toBe(false);
+    expect(matchesEnvPassword('correct horse battery staple')).toBe(true);
+    expect(matchesEnvPassword('correct horse battery stapl')).toBe(false);
+    expect(matchesEnvPassword('')).toBe(false);
+    expect(matchesEnvPassword(undefined)).toBe(false);
+    expect(matchesEnvPassword(['correct horse battery staple'])).toBe(false);
   });
 });
 
@@ -95,6 +97,29 @@ describe('session tokens', () => {
     });
     expect(isAuthenticated(jar(token))).toBe(true);
     expect(isAuthenticated(jar())).toBe(false);
+  });
+});
+
+describe('password changes', () => {
+  it('knows when a token was issued', () => {
+    const issuedAt = 1_800_000_000_000;
+    expect(sessionIssuedAt(createSessionToken(issuedAt))).toBe(issuedAt);
+    expect(sessionIssuedAt('nonsense')).toBeNull();
+  });
+
+  it('accepts sessions issued at or after the last change, rejects older ones', () => {
+    const issuedAt = Date.now();
+    const token = createSessionToken(issuedAt);
+    expect(isSessionCurrent(token, null)).toBe(true);
+    expect(isSessionCurrent(token, issuedAt - 1)).toBe(true);
+    expect(isSessionCurrent(token, issuedAt)).toBe(true);
+    expect(isSessionCurrent(token, issuedAt + 1)).toBe(false);
+  });
+
+  it('still requires a valid signature', () => {
+    const [expires, nonce] = createSessionToken().split('.');
+    expect(isSessionCurrent(`${expires}.${nonce}.forged`, null)).toBe(false);
+    expect(isSessionCurrent(undefined, null)).toBe(false);
   });
 });
 

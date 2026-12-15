@@ -1,22 +1,35 @@
+import { cookies } from 'next/headers';
 import Link from 'next/link';
+import { redirect } from 'next/navigation';
+import AuthCard, { authLink } from '@/components/admin/AuthCard';
 import LoginForm from '@/components/admin/LoginForm';
+import { hasAdminSession } from '@/lib/auth/admin';
 
 export const metadata = { title: 'Log in' };
 
-export default function AdminLoginPage() {
+export default async function AdminLoginPage() {
+  // Checked here rather than in the proxy, so a session ended by a password change shows the form.
+  if (await hasAdminSession(await cookies())) redirect('/admin/dashboard');
+
   return (
-    <main id="main" className="flex min-h-screen items-center justify-center px-4">
-      <div className="w-full max-w-md rounded-2xl bg-gradient-to-br from-amber-500/50 via-orange-500/30 to-rose-500/50 p-[1px]">
-        <div className="rounded-2xl bg-canvas/95 p-8">
-          <h1 className="text-gradient-primary mb-6 text-center text-3xl font-bold">Admin Login</h1>
-          <LoginForm />
-          <p className="mt-6 text-center">
-            <Link href="/" className="text-amber-400 transition-colors hover:underline">
+    <AuthCard
+      title="Admin Login"
+      footer={
+        <>
+          <p>
+            <Link href="/admin/forgot-password" className={authLink}>
+              Forgot password?
+            </Link>
+          </p>
+          <p>
+            <Link href="/" className={authLink}>
               ← Back to portfolio
             </Link>
           </p>
-        </div>
-      </div>
-    </main>
+        </>
+      }
+    >
+      <LoginForm />
+    </AuthCard>
   );
 }

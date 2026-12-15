@@ -5,7 +5,7 @@ export const SESSION_COOKIE = 'admin_session';
 export const SESSION_MAX_AGE_SECONDS = 24 * 60 * 60;
 const MIN_SECRET_LENGTH = 32;
 
-type CookieReader = { get(name: string): { value: string } | undefined };
+export type CookieReader = { get(name: string): { value: string } | undefined };
 
 /** Why admin login is unavailable, or null when it is configured. For server logs only. */
 export function authConfigError(): string | null {
@@ -30,7 +30,8 @@ function safeEqual(a: string, b: string): boolean {
   return timingSafeEqual(digest(a), digest(b));
 }
 
-export function checkPassword(password: unknown): boolean {
+/** Compares with ADMIN_PASSWORD. Once a password is changed in the admin, the saved hash is used instead. */
+export function matchesEnvPassword(password: unknown): boolean {
   const config = credentials();
   return Boolean(config) && typeof password === 'string' && safeEqual(password, config!.password);
 }
@@ -66,6 +67,28 @@ export function verifySessionToken(token: string | undefined, now = Date.now()):
   );
 }
 
+/** When a token was issued (epoch ms), derived from its expiry. Null for malformed tokens. */
+export function sessionIssuedAt(token: string): number | null {
+  const expiresAt = Number(token.split('.')[0]);
+  return Number.isSafeInteger(expiresAt) ? expiresAt - SESSION_MAX_AGE_SECONDS * 1000 : null;
+}
+
+/** A valid token issued no earlier than the last password change, which ends every older session. */
+export function isSessionCurrent(
+  token: string | undefined,
+  passwordChangedAt: number | null,
+  now = Date.now(),
+): boolean {
+  if (!token || !verifySessionToken(token, now)) return false;
+  if (passwordChangedAt === null) return true;
+  const issuedAt = sessionIssuedAt(token);
+  return issuedAt !== null && issuedAt >= passwordChangedAt;
+}
+
+/**
+ * Signature and expiry only, with no database read: fast enough for the proxy's redirects.
+ * Pages and API routes use hasAdminSession, which also honours password changes.
+ */
 export function isAuthenticated(cookies: CookieReader): boolean {
   return verifySessionToken(cookies.get(SESSION_COOKIE)?.value);
 }

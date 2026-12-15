@@ -43,6 +43,28 @@ export async function uploadRequest(kind: UploadKind, file: File): Promise<Docum
   return (await response.json()) as DocumentRef;
 }
 
+export type PostResult = { ok: boolean; status: number; error: string };
+
+/** POSTs JSON and returns the server's error message on failure, ready to show. */
+export async function postJson(url: string, body: unknown): Promise<PostResult> {
+  try {
+    const response = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (response.ok) return { ok: true, status: response.status, error: '' };
+    const data = (await response.json().catch(() => null)) as ErrorBody | null;
+    return {
+      ok: false,
+      status: response.status,
+      error: data?.error || 'Something went wrong. Please try again.',
+    };
+  } catch {
+    return { ok: false, status: 0, error: 'Network error. Please try again.' };
+  }
+}
+
 export async function logoutRequest(): Promise<void> {
   await fetch('/api/auth/logout', { method: 'POST' });
 }

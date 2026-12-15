@@ -3,14 +3,15 @@ import { redirect } from 'next/navigation';
 import AdminDashboard from '@/components/admin/AdminDashboard';
 import type { PortfolioContent } from '@/lib/content/schema';
 import { readContent } from '@/lib/content/store';
-import { isAuthenticated } from '@/lib/session';
+import { hasAdminSession } from '@/lib/auth/admin';
+import { readCredentials } from '@/lib/auth/store';
 import { getSupabase } from '@/lib/supabase';
 
 export const metadata = { title: 'Dashboard' };
 
 export default async function DashboardPage() {
   // The proxy already redirects signed-out visitors; this is the authoritative check.
-  if (!isAuthenticated(await cookies())) redirect('/admin/login');
+  if (!(await hasAdminSession(await cookies()))) redirect('/admin/login');
 
   let content: PortfolioContent;
   try {
@@ -31,5 +32,13 @@ export default async function DashboardPage() {
     );
   }
 
-  return <AdminDashboard initialContent={content} uploadsEnabled={Boolean(getSupabase())} />;
+  const { recoveryEmail } = await readCredentials();
+
+  return (
+    <AdminDashboard
+      initialContent={content}
+      uploadsEnabled={Boolean(getSupabase())}
+      needsRecoveryEmail={!recoveryEmail}
+    />
+  );
 }

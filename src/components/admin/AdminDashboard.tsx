@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import AboutEditor from '@/components/admin/AboutEditor';
@@ -25,9 +26,14 @@ const TABS = [
 type TabId = (typeof TABS)[number]['id'];
 type Notice = { kind: 'success' | 'error' | 'info'; text: string };
 
-type Props = { initialContent: PortfolioContent; uploadsEnabled: boolean };
+type Props = {
+  initialContent: PortfolioContent;
+  uploadsEnabled: boolean;
+  /** No recovery email yet: prompt to add one so the password can be reset by code. */
+  needsRecoveryEmail: boolean;
+};
 
-export default function AdminDashboard({ initialContent, uploadsEnabled }: Props) {
+export default function AdminDashboard({ initialContent, uploadsEnabled, needsRecoveryEmail }: Props) {
   const router = useRouter();
   const [content, setContent] = useState(initialContent);
   const [savedContent, setSavedContent] = useState(initialContent);
@@ -35,7 +41,23 @@ export default function AdminDashboard({ initialContent, uploadsEnabled }: Props
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const tabRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
+  const headerRef = useRef<HTMLElement>(null);
+  // The tab bar sticks just below the header, whose height changes when it wraps on narrow screens.
+  const [headerHeight, setHeaderHeight] = useState(0);
+
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const observer = new ResizeObserver(() => setHeaderHeight(header.offsetHeight));
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
   const unsaved = content !== savedContent;
+
+  /** Client-side navigation skips the beforeunload warning, so links away ask here. */
+  function confirmLeave(event: { preventDefault(): void }) {
+    if (unsaved && !window.confirm('You have unsaved changes. Leave without saving?')) event.preventDefault();
+  }
 
   // Success messages fade out; errors stay until the next action.
   useEffect(() => {
@@ -117,7 +139,10 @@ export default function AdminDashboard({ initialContent, uploadsEnabled }: Props
 
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-20 border-b border-white/10 bg-canvas/90 backdrop-blur-sm">
+      <header
+        ref={headerRef}
+        className="sticky top-0 z-20 border-b border-white/10 bg-canvas/90 backdrop-blur-sm"
+      >
         <div className="container-p flex flex-wrap items-center justify-between gap-4 py-4">
           <div className="flex items-center gap-4">
             <h1 className="text-gradient-primary text-2xl font-bold">Admin Dashboard</h1>
@@ -129,6 +154,13 @@ export default function AdminDashboard({ initialContent, uploadsEnabled }: Props
             >
               View site ↗
             </a>
+            <Link
+              href="/admin/account"
+              onClick={confirmLeave}
+              className="text-sm text-slate-400 hover:text-amber-300"
+            >
+              Account &amp; recovery email
+            </Link>
           </div>
           <div className="flex items-center gap-3">
             {unsaved && <span className="text-sm text-amber-300">Unsaved changes</span>}
@@ -168,10 +200,25 @@ export default function AdminDashboard({ initialContent, uploadsEnabled }: Props
       </div>
 
       <main className="container-p py-8">
+        {needsRecoveryEmail && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-950/30 px-5 py-4">
+            <p className="text-amber-100">
+              Add a recovery Gmail so you can reset your password with an emailed code if you forget it.
+            </p>
+            <Link
+              href="/admin/account"
+              onClick={confirmLeave}
+              className="rounded-lg border border-amber-400/60 px-4 py-2 text-sm font-medium text-amber-200 transition hover:bg-amber-500/10"
+            >
+              Add recovery Gmail
+            </Link>
+          </div>
+        )}
         <div
           role="tablist"
           aria-label="Content sections"
-          className="mb-8 flex flex-wrap gap-2 rounded-xl bg-surface/60 p-2"
+          style={{ top: headerHeight }}
+          className="sticky z-10 mb-8 flex flex-wrap gap-2 rounded-xl border border-white/10 bg-surface/95 p-2 shadow-lg backdrop-blur-sm"
         >
           {TABS.map((tab, index) => {
             const selected = tab.id === activeTab;

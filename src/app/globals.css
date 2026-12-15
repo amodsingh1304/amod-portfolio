@@ -23,7 +23,8 @@ html {
   scroll-behavior: smooth;
   scroll-padding-top: 4rem;
   color-scheme: dark;
-  overflow-x: hidden;
+  /* clip, not hidden: hidden on html and body makes body a scroll box, which breaks position: sticky. */
+  overflow-x: clip;
 }
 
 @media (min-width: 768px) {
@@ -35,7 +36,7 @@ html {
 body {
   margin: 0;
   min-height: 100vh;
-  overflow-x: hidden;
+  overflow-x: clip;
   background: linear-gradient(135deg, #0d080b 0%, #1a0f12 40%, #231116 70%, #120c09 100%);
   background-repeat: no-repeat;
   color: var(--ink);

@@ -11,6 +11,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI ? 2 : 0,
+  workers: isCI ? 1 : undefined,
   reporter: isCI ? [['github'], ['html', { open: 'never' }]] : 'list',
   use: {
     baseURL: `http://localhost:${PORT}`,
@@ -38,6 +39,8 @@ export default defineConfig({
       SUPABASE_URL: '',
       SUPABASE_SERVICE_ROLE_KEY: '',
       SMTP_PASS: '',
+      SMTP_USER: '',
+      ADMIN_EMAIL: '',
       UPSTASH_REDIS_REST_URL: '',
       UPSTASH_REDIS_REST_TOKEN: '',
     },
