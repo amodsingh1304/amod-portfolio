@@ -126,9 +126,10 @@ export default function RecoveryEmailForm({ boundEmail }: Props) {
           Password reset codes go only to <span className="font-medium text-slate-200">{bound}</span>.
         </p>
       ) : (
-        <FormAlert tone="error">
+        // A standing notice, not an alert: screen readers should not announce it as urgent on load.
+        <p className="rounded-lg border border-amber-500/50 bg-amber-950/30 px-4 py-3 text-amber-200">
           No recovery email yet. Add your Gmail so you can reset your password with a code if you forget it.
-        </FormAlert>
+        </p>
       )}
       <div>
         <label htmlFor="recovery-email" className="mb-2 block text-sm font-medium text-slate-300">

@@ -131,7 +131,9 @@ test.describe('admin', () => {
     await recoverySection.getByLabel('Recovery email', { exact: true }).fill('owner@example.com');
     await recoverySection.getByLabel('Current password', { exact: true }).fill('not-the-current-one');
     await recoverySection.getByRole('button', { name: 'Send code to this email' }).click();
-    await expect(recoverySection.getByRole('alert')).toBeVisible();
+    await expect(
+      recoverySection.getByRole('alert').filter({ hasText: 'current password is incorrect' }),
+    ).toBeVisible();
   });
 
   test('rejects content changes without a session', async ({ request }) => {
