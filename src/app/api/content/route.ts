@@ -3,13 +3,13 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { describeIssues, parseContent, type PortfolioContent } from '@/lib/content/schema';
 import { StorageNotConfiguredError, readContent, referencedFiles, saveContent } from '@/lib/content/store';
 import { HttpError, NO_STORE, isSameOrigin, jsonError, readJson } from '@/lib/http';
-import { isAuthenticated } from '@/lib/session';
+import { hasAdminSession } from '@/lib/auth/admin';
 import { deleteFiles } from '@/lib/storage';
 
 const MAX_BODY_BYTES = 1024 * 1024;
 
 export async function PUT(request: NextRequest) {
-  if (!isAuthenticated(request.cookies)) return jsonError('Unauthorized', 401);
+  if (!(await hasAdminSession(request.cookies))) return jsonError('Unauthorized', 401);
   if (!isSameOrigin(request)) return jsonError('Forbidden', 403);
 
   let body: unknown;

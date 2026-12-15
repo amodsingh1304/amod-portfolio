@@ -30,7 +30,7 @@ Without Supabase settings, development saves content to `.data/content.json` and
 
 | Variable                                             | Required         | Purpose                                                                                          |
 | ---------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------ |
-| `ADMIN_PASSWORD`                                     | yes              | Admin panel password.                                                                            |
+| `ADMIN_PASSWORD`                                     | yes              | First admin password. Once you change it in the admin, the new one (stored hashed) is used.      |
 | `SESSION_SECRET`                                     | yes              | 32+ random characters that sign admin sessions. Changing it, or the password, logs everyone out. |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`          | production       | Content storage and file uploads. Server-only; never exposed to the browser.                     |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`   | for contact form | Outgoing mail. Gmail needs an App Password.                                                      |
@@ -50,6 +50,16 @@ node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
 3. Log in to `/admin` and click **Save changes** once to store the initial content.
 
 Until the first save, the site shows the bundled content in [`src/lib/content/seed.json`](src/lib/content/seed.json).
+
+## Admin password
+
+- **Change it:** in the dashboard, click **Change password**. It asks for the current password, and every other signed-in device is signed out.
+- **Add a recovery Gmail first:** sign in, open **Account & recovery email**, enter your Gmail and current password, then type the 6-digit code emailed to it. Reset codes go only to this address.
+- **Forgot it:** on the login page, click **Forgot password?**, then type the 6-digit code from your recovery Gmail along with a new password. A code works once, expires in 10 minutes and stops working after 5 wrong tries.
+- **Where it lives:** until you change it, the password is `ADMIN_PASSWORD`. After that, a salted scrypt hash is stored in row 2 of the `portfolio_content` table and `ADMIN_PASSWORD` is ignored. Local development uses the same database, so it uses the same password.
+- **Locked out with no email?** In Supabase, open **Table Editor → portfolio_content** and delete the row with `id = 2`. Logging in with `ADMIN_PASSWORD` works again.
+
+Password changes need Supabase (the same `portfolio_content` table as the site content, no extra setup). Codes are sent through the SMTP settings (the `SMTP_USER` account is only the sender).
 
 ## Scripts
 
@@ -88,6 +98,7 @@ src/
 │   └── ui/                      # Icons, modal behaviour
 ├── lib/
 │   ├── content/                 # Schema (zod), storage, view helpers, seed content
+│   ├── auth/                    # Admin password hashing, storage and resets
 │   ├── session.ts               # Signed session tokens
 │   ├── rateLimit.ts, http.ts    # Request guards
 │   ├── storage.ts, uploads.ts   # Supabase Storage

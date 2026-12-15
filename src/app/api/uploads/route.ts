@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server';
 import { cleanFileName, detectFileType } from '@/lib/fileType';
 import { NO_STORE, isSameOrigin, jsonError, tooManyRequests } from '@/lib/http';
 import { rateLimit } from '@/lib/rateLimit';
-import { isAuthenticated } from '@/lib/session';
+import { hasAdminSession } from '@/lib/auth/admin';
 import { uploadFile } from '@/lib/storage';
 import { getSupabase } from '@/lib/supabase';
 import { UPLOAD_RULES, formatBytes, isUploadKind } from '@/lib/uploads';
@@ -11,7 +11,7 @@ import { UPLOAD_RULES, formatBytes, isUploadKind } from '@/lib/uploads';
 const FORM_OVERHEAD_BYTES = 64 * 1024;
 
 export async function POST(request: NextRequest) {
-  if (!isAuthenticated(request.cookies)) return jsonError('Unauthorized', 401);
+  if (!(await hasAdminSession(request.cookies))) return jsonError('Unauthorized', 401);
   if (!isSameOrigin(request)) return jsonError('Forbidden', 403);
   if (!getSupabase()) return jsonError('File upload needs Supabase to be configured', 503);
 

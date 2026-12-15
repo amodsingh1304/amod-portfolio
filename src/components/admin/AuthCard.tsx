@@ -1,0 +1,54 @@
+import type { ReactNode } from 'react';
+
+export const authButton =
+  'btn-gradient w-full rounded-lg py-3 font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50';
+
+export const authLink = 'text-amber-400 transition-colors hover:underline';
+
+/** The centred card used by the login, password reset and change password pages. */
+export default function AuthCard({
+  title,
+  children,
+  footer,
+}: {
+  title: string;
+  children: ReactNode;
+  footer?: ReactNode;
+}) {
+  return (
+    <main id="main" className="flex min-h-screen items-center justify-center px-4 py-10">
+      <div className="w-full max-w-md rounded-2xl bg-gradient-to-br from-amber-500/50 via-orange-500/30 to-rose-500/50 p-[1px]">
+        <div className="rounded-2xl bg-canvas/95 p-8">
+          <h1 className="text-gradient-primary mb-6 text-center text-3xl font-bold">{title}</h1>
+          {children}
+          {footer && <div className="mt-6 space-y-3 text-center">{footer}</div>}
+        </div>
+      </div>
+    </main>
+  );
+}
+
+/** An error (announced immediately) or a success message (announced politely). */
+export function FormAlert({
+  tone,
+  id,
+  children,
+}: {
+  tone: 'error' | 'success';
+  id?: string;
+  children: ReactNode;
+}) {
+  return (
+    <p
+      id={id}
+      role={tone === 'error' ? 'alert' : 'status'}
+      className={`rounded-lg border px-4 py-3 ${
+        tone === 'error'
+          ? 'border-red-500/50 bg-red-950/40 text-red-300'
+          : 'border-emerald-500/50 bg-emerald-950/40 text-emerald-200'
+      }`}
+    >
+      {children}
+    </p>
+  );
+}

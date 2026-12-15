@@ -1,7 +1,7 @@
 -- Database and storage setup for the portfolio. Safe to run more than once
 -- (Supabase dashboard → SQL Editor → paste → Run).
 
--- Content: a single row (id = 1) holding the whole portfolio as JSON.
+-- Content: row 1 holds the whole portfolio as JSON; row 2 holds the admin credentials.
 create table if not exists public.portfolio_content (
   id integer primary key,
   data jsonb not null,
@@ -41,3 +41,10 @@ on conflict (id) do update
   set public = excluded.public,
       file_size_limit = excluded.file_size_limit,
       allowed_mime_types = excluded.allowed_mime_types;
+
+-- Admin credentials (saved password hash, pending reset token, recovery email)
+-- are kept in portfolio_content row 2 as JSON, so they need no table of their own.
+-- Locked out? Delete row 2 (Table Editor → portfolio_content) to go back to ADMIN_PASSWORD.
+
+-- Make the API see the new table right away.
+notify pgrst, 'reload schema';

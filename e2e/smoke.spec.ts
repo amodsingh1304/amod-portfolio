@@ -82,6 +82,58 @@ test.describe('admin', () => {
     await expect(page).toHaveURL(/\/admin\/login$/);
   });
 
+  test('offers a password reset from the login page', async ({ page }) => {
+    await page.goto('/admin/login');
+    await page.getByRole('link', { name: 'Forgot password?' }).click();
+    await expect(page).toHaveURL(/\/admin\/forgot-password$/);
+
+    // The test server has no email settings, so the request explains that.
+    await page.getByRole('button', { name: 'Email me a code' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: "isn't set up" })).toBeVisible();
+  });
+
+  test('sends old reset links to the code page and rejects unknown codes', async ({
+    page,
+    request,
+    baseURL,
+  }) => {
+    await page.goto('/admin/reset-password?token=an-old-link-token');
+    await expect(page).toHaveURL(/\/admin\/forgot-password$/);
+
+    const response = await request.post('/api/auth/reset', {
+      headers: { Origin: new URL(baseURL!).origin },
+      data: { code: '000000', newPassword: 'a perfectly good password' },
+    });
+    // 410 with a credential store; 503 on the e2e server, which has none.
+    expect([410, 503]).toContain(response.status());
+  });
+
+  test('protects the change password page', async ({ page }) => {
+    await page.goto('/admin/account');
+    await expect(page).toHaveURL(/\/admin\/login$/);
+
+    await page.getByLabel('Password', { exact: true }).fill(E2E_ADMIN_PASSWORD);
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await expect(page).toHaveURL(/\/admin\/dashboard$/);
+
+    await page.getByRole('link', { name: 'Account & recovery email' }).click();
+    await expect(page).toHaveURL(/\/admin\/account$/);
+    const passwordSection = page.getByRole('region', { name: 'Change password' });
+    await passwordSection.getByLabel('Current password', { exact: true }).fill('not-the-current-one');
+    await passwordSection.getByLabel('New password', { exact: true }).fill('a perfectly good password');
+    await passwordSection
+      .getByLabel('Confirm new password', { exact: true })
+      .fill('a perfectly good password');
+    await passwordSection.getByRole('button', { name: 'Change password' }).click();
+    await expect(page.getByRole('alert').filter({ hasText: 'current password is incorrect' })).toBeVisible();
+
+    const recoverySection = page.getByRole('region', { name: 'Password recovery email' });
+    await recoverySection.getByLabel('Recovery email', { exact: true }).fill('owner@example.com');
+    await recoverySection.getByLabel('Current password', { exact: true }).fill('not-the-current-one');
+    await recoverySection.getByRole('button', { name: 'Send code to this email' }).click();
+    await expect(recoverySection.getByRole('alert')).toBeVisible();
+  });
+
   test('rejects content changes without a session', async ({ request }) => {
     const response = await request.put('/api/content', { data: {} });
     expect(response.status()).toBe(401);
