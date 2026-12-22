@@ -9,7 +9,13 @@ import ExperienceEditor from '@/components/admin/ExperienceEditor';
 import ProjectsEditor from '@/components/admin/ProjectsEditor';
 import ResumeEditor from '@/components/admin/ResumeEditor';
 import SkillsEditor from '@/components/admin/SkillsEditor';
-import { UnauthorizedError, logoutRequest, saveContentRequest, uploadRequest } from '@/components/admin/api';
+import {
+  UnauthorizedError,
+  logoutRequest,
+  publishRequest,
+  saveContentRequest,
+  uploadRequest,
+} from '@/components/admin/api';
 import type { ContentUpdater, EditorProps } from '@/components/admin/types';
 import type { DocumentRef, PortfolioContent } from '@/lib/content/schema';
 import type { UploadKind } from '@/lib/uploads';
@@ -29,16 +35,29 @@ type Notice = { kind: 'success' | 'error' | 'info'; text: string };
 type Props = {
   initialContent: PortfolioContent;
   uploadsEnabled: boolean;
-  /** No recovery email yet: prompt to add one so the password can be reset by code. */
-  needsRecoveryEmail: boolean;
+  /** The portfolio's address: /username. */
+  username: string;
+  initialPublished: boolean;
+  /** The portfolio's version (its last change time) when the page loaded. */
+  initialVersion: string;
 };
 
-export default function AdminDashboard({ initialContent, uploadsEnabled, needsRecoveryEmail }: Props) {
+export default function AdminDashboard({
+  initialContent,
+  uploadsEnabled,
+  username,
+  initialPublished,
+  initialVersion,
+}: Props) {
   const router = useRouter();
   const [content, setContent] = useState(initialContent);
   const [savedContent, setSavedContent] = useState(initialContent);
   const [activeTab, setActiveTab] = useState<TabId>('about');
   const [saving, setSaving] = useState(false);
+  const [published, setPublished] = useState(initialPublished);
+  // Sent with every save; the server refuses a save made on top of an older version.
+  const version = useRef(initialVersion);
+  const [publishing, setPublishing] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
   const tabRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
   const headerRef = useRef<HTMLElement>(null);
@@ -77,7 +96,7 @@ export default function AdminDashboard({ initialContent, uploadsEnabled, needsRe
   const handleError = useCallback(
     (error: unknown) => {
       if (error instanceof UnauthorizedError) {
-        router.replace('/admin/login');
+        router.replace('/login');
         return;
       }
       setNotice({ kind: 'error', text: error instanceof Error ? error.message : 'Something went wrong' });
@@ -106,10 +125,11 @@ export default function AdminDashboard({ initialContent, uploadsEnabled, needsRe
     setSaving(true);
     setNotice(null);
     try {
-      const saved = await saveContentRequest(content);
-      setContent(saved);
-      setSavedContent(saved);
-      setNotice({ kind: 'success', text: 'Changes saved and published.' });
+      const saved = await saveContentRequest(content, version.current);
+      version.current = saved.version;
+      setContent(saved.content);
+      setSavedContent(saved.content);
+      setNotice({ kind: 'success', text: published ? 'Changes saved and published.' : 'Changes saved.' });
     } catch (error) {
       handleError(error);
     } finally {
@@ -117,10 +137,35 @@ export default function AdminDashboard({ initialContent, uploadsEnabled, needsRe
     }
   }
 
+  async function togglePublished() {
+    const next = !published;
+    if (
+      next &&
+      unsaved &&
+      !window.confirm('Publish now? Unsaved changes will not be included until you save.')
+    ) {
+      return;
+    }
+    setPublishing(true);
+    setNotice(null);
+    try {
+      version.current = await publishRequest(next);
+      setPublished(next);
+      setNotice({
+        kind: 'success',
+        text: next ? `Published at /${username}.` : 'Unpublished. Your portfolio is private again.',
+      });
+    } catch (error) {
+      handleError(error);
+    } finally {
+      setPublishing(false);
+    }
+  }
+
   async function logout() {
     if (unsaved && !window.confirm('You have unsaved changes. Log out anyway?')) return;
     await logoutRequest();
-    router.replace('/admin/login');
+    router.replace('/login');
     router.refresh();
   }
 
@@ -145,25 +190,34 @@ export default function AdminDashboard({ initialContent, uploadsEnabled, needsRe
       >
         <div className="container-p flex flex-wrap items-center justify-between gap-4 py-4">
           <div className="flex items-center gap-4">
-            <h1 className="text-gradient-primary text-2xl font-bold">Admin Dashboard</h1>
+            <h1 className="text-gradient-primary text-2xl font-bold">Dashboard</h1>
             <a
-              href="/"
+              href={published ? `/${username}` : '/dashboard/preview'}
               target="_blank"
               rel="noopener noreferrer"
               className="text-sm text-slate-400 hover:text-amber-300"
             >
-              View site ↗
+              {published ? 'View portfolio ↗' : 'Preview ↗'}
             </a>
             <Link
-              href="/admin/account"
+              href="/dashboard/account"
               onClick={confirmLeave}
               className="text-sm text-slate-400 hover:text-amber-300"
             >
-              Account &amp; recovery email
+              Account
             </Link>
           </div>
           <div className="flex items-center gap-3">
             {unsaved && <span className="text-sm text-amber-300">Unsaved changes</span>}
+            <button
+              type="button"
+              onClick={togglePublished}
+              disabled={publishing}
+              aria-pressed={published}
+              className="rounded-lg border border-white/20 px-4 py-2 font-medium text-slate-200 transition hover:bg-white/5 disabled:opacity-50"
+            >
+              {publishing ? 'Updating…' : published ? 'Unpublish' : 'Publish'}
+            </button>
             <button
               type="button"
               onClick={save}
@@ -200,20 +254,23 @@ export default function AdminDashboard({ initialContent, uploadsEnabled, needsRe
       </div>
 
       <main className="container-p py-8">
-        {needsRecoveryEmail && (
+        {!published && (
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-950/30 px-5 py-4">
             <p className="text-amber-100">
-              Add a recovery Gmail so you can reset your password with an emailed code if you forget it.
+              Your portfolio is private. Fill it in, save, then publish it to share{' '}
+              <span className="font-medium">/{username}</span>.
             </p>
-            <Link
-              href="/admin/account"
-              onClick={confirmLeave}
-              className="rounded-lg border border-amber-400/60 px-4 py-2 text-sm font-medium text-amber-200 transition hover:bg-amber-500/10"
+            <button
+              type="button"
+              onClick={togglePublished}
+              disabled={publishing}
+              className="rounded-lg border border-amber-400/60 px-4 py-2 text-sm font-medium text-amber-200 transition hover:bg-amber-500/10 disabled:opacity-50"
             >
-              Add recovery Gmail
-            </Link>
+              Publish now
+            </button>
           </div>
         )}
+        {published && <ShareLink username={username} />}
         <div
           role="tablist"
           aria-label="Content sections"
@@ -255,6 +312,46 @@ export default function AdminDashboard({ initialContent, uploadsEnabled, needsRe
           <Editor {...editorProps} />
         </section>
       </main>
+    </div>
+  );
+}
+
+/** The live address, with a copy button, so it is easy to share. */
+function ShareLink({ username }: { username: string }) {
+  const [copied, setCopied] = useState(false);
+  const url = `${typeof window === 'undefined' ? '' : window.location.origin}/${username}`;
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      window.prompt('Copy your portfolio link:', url);
+    }
+  }
+
+  return (
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-950/20 px-5 py-3">
+      <p className="min-w-0 text-sm text-emerald-100">
+        Live at{' '}
+        <a
+          href={`/${username}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="break-all font-medium underline"
+          suppressHydrationWarning
+        >
+          {url}
+        </a>
+      </p>
+      <button
+        type="button"
+        onClick={copy}
+        className="rounded-lg border border-emerald-400/50 px-3 py-1.5 text-sm font-medium text-emerald-200 transition hover:bg-emerald-500/10"
+      >
+        {copied ? 'Copied ✓' : 'Copy link'}
+      </button>
     </div>
   );
 }

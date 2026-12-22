@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { OpenDocumentButton, type ViewableDocument } from '@/components/site/DocumentViewer';
 import ImageLightbox from '@/components/site/ImageLightbox';
-import { accentAt, gradientButton, outlineButton } from '@/components/site/styles';
+import { accentAt, gradientButton } from '@/components/site/styles';
 import { CloseIcon, MenuIcon } from '@/components/ui/icons';
 import type { NavItem } from '@/lib/content/view';
 
@@ -65,23 +65,12 @@ export default function SiteHeader({ name, showName, logo, initials, navItems, r
     return activeSection === id ? accent.text : `text-slate-400 ${accent.hover}`;
   };
 
-  const actions = (className = '') => (
-    <>
-      {resume && (
-        <OpenDocumentButton document={resume} className={`${outlineButton} ${className}`}>
-          Resume
-        </OpenDocumentButton>
-      )}
-      <a
-        href="/admin/login"
-        target="_blank"
-        rel="noopener noreferrer"
-        className={`${gradientButton} ${className}`}
-      >
-        Admin
-      </a>
-    </>
-  );
+  const actions = (className = '') =>
+    resume && (
+      <OpenDocumentButton document={resume} className={`${gradientButton} ${className}`}>
+        Resume
+      </OpenDocumentButton>
+    );
 
   return (
     <>
@@ -189,9 +178,11 @@ export default function SiteHeader({ name, showName, logo, initials, navItems, r
               </li>
             ))}
           </ul>
-          <div className="mt-3 grid grid-cols-2 gap-3 border-t border-white/10 pt-4 sm:hidden">
-            {actions('py-2.5 text-center')}
-          </div>
+          {resume && (
+            <div className="mt-3 grid border-t border-white/10 pt-4 sm:hidden">
+              {actions('py-2.5 text-center')}
+            </div>
+          )}
         </div>
       )}
 

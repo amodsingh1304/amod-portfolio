@@ -9,7 +9,9 @@ import { newPasswordProblem } from '@/lib/passwordPolicy';
 
 type Message = { tone: 'error' | 'success'; text: string } | null;
 
-export default function ChangePasswordForm() {
+/** `fromResetLink`: arrived from a password reset email, so the current password is not asked for. */
+export default function ChangePasswordForm({ fromResetLink = false }: { fromResetLink?: boolean }) {
+  const [skipCurrent, setSkipCurrent] = useState(fromResetLink);
   const router = useRouter();
   const [current, setCurrent] = useState('');
   const [password, setPassword] = useState('');
@@ -28,11 +30,12 @@ export default function ChangePasswordForm() {
     setSaving(false);
 
     if (result.status === 401) {
-      router.replace('/admin/login');
+      router.replace('/login');
       return;
     }
     if (!result.ok) return setMessage({ tone: 'error', text: result.error });
 
+    setSkipCurrent(false);
     setCurrent('');
     setPassword('');
     setConfirmation('');
@@ -46,14 +49,18 @@ export default function ChangePasswordForm() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
-      <PasswordInput
-        id="current-password"
-        label="Current password"
-        value={current}
-        onChange={setCurrent}
-        autoComplete="current-password"
-        describedBy={errorId}
-      />
+      {skipCurrent ? (
+        <p className="text-sm text-slate-300">Choose a new password for your account.</p>
+      ) : (
+        <PasswordInput
+          id="current-password"
+          label="Current password"
+          value={current}
+          onChange={setCurrent}
+          autoComplete="current-password"
+          describedBy={errorId}
+        />
+      )}
       <NewPasswordFields
         password={password}
         confirmation={confirmation}
@@ -68,7 +75,7 @@ export default function ChangePasswordForm() {
       )}
       <button
         type="submit"
-        disabled={saving || !current || !password || !confirmation}
+        disabled={saving || (!skipCurrent && !current) || !password || !confirmation}
         className={authButton}
       >
         {saving ? 'Saving…' : 'Change password'}

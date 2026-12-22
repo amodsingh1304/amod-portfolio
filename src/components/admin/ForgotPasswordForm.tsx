@@ -1,69 +1,56 @@
 'use client';
 
-import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { postJson } from '@/components/admin/api';
 import { FormAlert, authButton } from '@/components/admin/AuthCard';
 import CodeInput from '@/components/admin/CodeInput';
+import EmailInput from '@/components/admin/EmailInput';
 import { NewPasswordFields } from '@/components/admin/PasswordInput';
-import { CODE_LENGTH, CODE_MINUTES, newPasswordProblem } from '@/lib/passwordPolicy';
+import { newPasswordProblem } from '@/lib/passwordPolicy';
 
-type Step = 'request' | 'verify' | 'done';
 type Message = { tone: 'error' | 'success'; text: string } | null;
 
-/** Step 1 emails a code to the admin address; step 2 takes the code and the new password. */
+/** Step 1 emails a code to the account's address; step 2 takes the code and a new password. */
 export default function ForgotPasswordForm() {
-  const [step, setStep] = useState<Step>('request');
+  const router = useRouter();
+  const [email, setEmail] = useState('');
+  const [sentTo, setSentTo] = useState<string | null>(null);
   const [code, setCode] = useState('');
   const [password, setPassword] = useState('');
   const [confirmation, setConfirmation] = useState('');
   const [message, setMessage] = useState<Message>(null);
   const [busy, setBusy] = useState(false);
 
-  async function sendCode() {
+  async function sendCode(event?: FormEvent<HTMLFormElement>) {
+    event?.preventDefault();
+    const address = (sentTo ?? email).trim().toLowerCase();
     setMessage(null);
     setBusy(true);
-    const result = await postJson('/api/auth/forgot', {});
+    const result = await postJson('/api/auth/forgot', { email: address });
     setBusy(false);
     if (!result.ok) return setMessage({ tone: 'error', text: result.error });
 
+    setSentTo(address);
     setCode('');
-    setStep('verify');
     setMessage({
       tone: 'success',
-      text: `We emailed a ${CODE_LENGTH}-digit code to the admin email address. It expires in ${CODE_MINUTES} minutes.`,
+      text: `If ${address} has an account, we've emailed it a code. Enter it below with your new password.`,
     });
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function reset(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (code.length !== CODE_LENGTH) {
-      return setMessage({ tone: 'error', text: `Enter the ${CODE_LENGTH}-digit code from the email` });
-    }
     const problem = newPasswordProblem(password, confirmation);
     if (problem) return setMessage({ tone: 'error', text: problem });
 
     setMessage(null);
     setBusy(true);
-    const result = await postJson('/api/auth/reset', { code, newPassword: password });
+    const result = await postJson('/api/auth/reset', { email: sentTo, code, password });
     setBusy(false);
-
-    if (result.ok) return setStep('done');
-    if (result.status === 410) setCode('');
-    setMessage({ tone: 'error', text: result.error });
-  }
-
-  if (step === 'done') {
-    return (
-      <div className="space-y-6">
-        <FormAlert tone="success">
-          Your password has been changed. Every device that was signed in has been signed out.
-        </FormAlert>
-        <Link href="/admin/login" className={`${authButton} block text-center`}>
-          Log in with your new password
-        </Link>
-      </div>
-    );
+    if (!result.ok) return setMessage({ tone: 'error', text: result.error });
+    router.replace('/dashboard');
+    router.refresh();
   }
 
   const errorId = message?.tone === 'error' ? 'forgot-error' : undefined;
@@ -73,23 +60,21 @@ export default function ForgotPasswordForm() {
     </FormAlert>
   );
 
-  if (step === 'request') {
+  if (!sentTo) {
     return (
-      <div className="space-y-6">
-        <p className="text-slate-300">
-          We&apos;ll email a {CODE_LENGTH}-digit code to the admin email address. Enter it here with your new
-          password. The code works once and expires in {CODE_MINUTES} minutes.
-        </p>
+      <form onSubmit={sendCode} className="space-y-5" noValidate>
+        <p className="text-slate-300">Enter your account&apos;s email and we&apos;ll send you a code.</p>
+        <EmailInput value={email} onChange={setEmail} autoFocus describedBy={errorId} />
         {alert}
-        <button type="button" onClick={sendCode} disabled={busy} className={authButton}>
+        <button type="submit" disabled={busy || !email} className={authButton}>
           {busy ? 'Sending…' : 'Email me a code'}
         </button>
-      </div>
+      </form>
     );
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+    <form onSubmit={reset} className="space-y-5" noValidate>
       {alert}
       <CodeInput id="reset-code" value={code} onChange={setCode} autoFocus describedBy={errorId} />
       <NewPasswordFields
@@ -99,12 +84,16 @@ export default function ForgotPasswordForm() {
         onConfirmationChange={setConfirmation}
         describedBy={errorId}
       />
-      <button type="submit" disabled={busy || !code || !password || !confirmation} className={authButton}>
+      <button
+        type="submit"
+        disabled={busy || code.length < 6 || !password || !confirmation}
+        className={authButton}
+      >
         {busy ? 'Saving…' : 'Set new password'}
       </button>
       <button
         type="button"
-        onClick={sendCode}
+        onClick={() => void sendCode()}
         disabled={busy}
         className="w-full text-sm text-amber-400 transition-colors hover:underline disabled:opacity-50"
       >

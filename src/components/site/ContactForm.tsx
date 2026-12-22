@@ -11,8 +11,8 @@ const labelClass = 'mb-2 block text-sm font-medium text-amber-300/90';
 
 const EMPTY = { name: '', email: '', message: '' };
 
-/** `email` is the address shown above the form, or null when it is hidden. */
-export default function ContactForm({ email }: { email: string | null }) {
+/** `email` is the address shown above the form, or null when it is hidden. `username` picks the recipient. */
+export default function ContactForm({ email, username }: { email: string | null; username: string }) {
   const [form, setForm] = useState(EMPTY);
   const [status, setStatus] = useState<Status>({ state: 'idle' });
 
@@ -28,7 +28,7 @@ export default function ContactForm({ email }: { email: string | null }) {
       const response = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, website }),
+        body: JSON.stringify({ ...form, website, username }),
       });
       if (response.ok) {
         setStatus({ state: 'sent' });

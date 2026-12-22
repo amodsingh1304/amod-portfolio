@@ -11,7 +11,7 @@ export default function NotFound() {
         href="/"
         className="btn-gradient rounded-full px-6 py-2.5 font-medium text-white transition hover:brightness-110"
       >
-        Back to the portfolio
+        Back to the home page
       </Link>
     </main>
   );

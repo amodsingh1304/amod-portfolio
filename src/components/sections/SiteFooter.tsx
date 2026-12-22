@@ -1,3 +1,5 @@
+import Link from 'next/link';
+
 export default function SiteFooter({ name }: { name: string }) {
   return (
     <footer className="border-t border-slate-800 py-8">
@@ -5,7 +7,9 @@ export default function SiteFooter({ name }: { name: string }) {
         <p>
           © {new Date().getFullYear()} {name}. All rights reserved.
         </p>
-        <p>Let&apos;s build something great</p>
+        <Link href="/" className="transition-colors hover:text-amber-300">
+          Make your own portfolio →
+        </Link>
       </div>
     </footer>
   );

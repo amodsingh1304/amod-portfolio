@@ -16,14 +16,18 @@ async function errorFrom(response: Response, fallback: string): Promise<Error> {
   return new Error(`${body?.error || fallback}${details}`);
 }
 
-export async function saveContentRequest(content: PortfolioContent): Promise<PortfolioContent> {
-  const response = await fetch('/api/content', {
+/** Saves content made from `version`; resolves to what was stored and the new version. */
+export async function saveContentRequest(
+  content: PortfolioContent,
+  version: string,
+): Promise<{ content: PortfolioContent; version: string }> {
+  const response = await fetch('/api/portfolio', {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', 'X-Portfolio-Version': version },
     body: JSON.stringify(content),
   });
   if (!response.ok) throw await errorFrom(response, 'Failed to save content');
-  return ((await response.json()) as { content: PortfolioContent }).content;
+  return (await response.json()) as { content: PortfolioContent; version: string };
 }
 
 export async function uploadRequest(kind: UploadKind, file: File): Promise<DocumentRef> {
@@ -43,26 +47,35 @@ export async function uploadRequest(kind: UploadKind, file: File): Promise<Docum
   return (await response.json()) as DocumentRef;
 }
 
-export type PostResult = { ok: boolean; status: number; error: string };
+export type PostResult = { ok: boolean; status: number; error: string; data: Record<string, unknown> };
 
-/** POSTs JSON and returns the server's error message on failure, ready to show. */
-export async function postJson(url: string, body: unknown): Promise<PostResult> {
+/** Sends JSON (POST by default) and returns the body, or the server's error message ready to show. */
+export async function postJson(url: string, body: unknown, method = 'POST'): Promise<PostResult> {
   try {
     const response = await fetch(url, {
-      method: 'POST',
+      method,
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
     });
-    if (response.ok) return { ok: true, status: response.status, error: '' };
-    const data = (await response.json().catch(() => null)) as ErrorBody | null;
+    const data = ((await response.json().catch(() => null)) ?? {}) as Record<string, unknown> & ErrorBody;
+    if (response.ok) return { ok: true, status: response.status, error: '', data };
     return {
       ok: false,
       status: response.status,
-      error: data?.error || 'Something went wrong. Please try again.',
+      error: data.error || 'Something went wrong. Please try again.',
+      data,
     };
   } catch {
-    return { ok: false, status: 0, error: 'Network error. Please try again.' };
+    return { ok: false, status: 0, error: 'Network error. Please try again.', data: {} };
   }
+}
+
+/** Shows or hides the portfolio; resolves to the new version. */
+export async function publishRequest(published: boolean): Promise<string> {
+  const result = await postJson('/api/portfolio/publish', { published });
+  if (result.status === 401) throw new UnauthorizedError('Your session has ended. Please log in again.');
+  if (!result.ok) throw new Error(result.error);
+  return String(result.data.version);
 }
 
 export async function logoutRequest(): Promise<void> {

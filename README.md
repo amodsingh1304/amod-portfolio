@@ -1,22 +1,24 @@
-# Amod Kumar Singh — Portfolio
+# Portfolio builder
 
-A personal portfolio built with Next.js (App Router), React and Tailwind CSS, with a password-protected admin panel for editing every section without a redeploy.
+A Next.js app where anyone can sign up, fill in their developer portfolio, and share it at their own address (`yoursite.com/username`). Every section is edited in a dashboard, with no redeploy.
 
 ## Features
 
-- **Fast, indexable public page.** Rendered on the server and cached (ISR). Saving in the admin panel refreshes it immediately.
-- **Admin panel.** Edit the about text, skills, experience, projects, resume and contact details. Show, hide and reorder any section or item, and upload a profile photo, a resume and project PDFs.
-- **Contact form.** Sends email over SMTP, with validation, a spam trap and rate limiting.
-- **SEO.** Per-page metadata, Open Graph image, `sitemap.xml`, `robots.txt` and a favicon.
-- **Security.** Signed httpOnly session cookie, server-side route protection, same-origin checks, zod validation of all input, URL sanitizing, file-type sniffing on uploads, rate limits and strict security headers (CSP, HSTS, frame denial).
+- **Accounts.** Sign up with an emailed code, log in with email and password, and reset a forgotten password with an emailed code. Supabase Auth stores the accounts and checks the codes; the site sends the code emails itself through your SMTP account, so Supabase needs no email setup.
+- **One portfolio per account.** Pick a username, fill in about, skills, experience, projects, resume and contact details, upload a photo and PDFs, preview privately, then publish to `/username`.
+- **Fast, indexable public pages.** Each portfolio is rendered on its first visit and cached (ISR). Saving or publishing refreshes it immediately. Per-person titles, descriptions and social preview images, and published portfolios are listed in `sitemap.xml`.
+- **Contact form.** Messages go to the owner's verified sign-in email (never an address typed into the content, so the form cannot relay mail to strangers), and that address is never sent to the browser. Validation, a spam trap and rate limits.
+- **Safe editing.** Saves carry the version they started from, so a stale tab or second device cannot overwrite newer work. Usernames can be changed from Account (with a live availability check). Each user keeps at most 40 files per kind; uploads never saved into the portfolio are removed after a day.
+- **Security.** Every change is checked against the signed-in user on the server; users' files live in their own storage folders and cleanup can never touch anyone else's. Same-origin checks, zod validation, URL sanitizing, file-type sniffing, rate limits and strict security headers (CSP, HSTS, frame denial).
+- **Account deletion.** Removes the account, the portfolio and every uploaded file.
 
 ## Tech stack
 
-Next.js 16 · React 19 · TypeScript (strict) · Tailwind CSS 3 · zod · Supabase (Postgres + Storage) · Nodemailer · Vitest · Playwright
+Next.js 16 · React 19 · TypeScript (strict) · Tailwind CSS 3 · zod · Supabase (Auth, Postgres, Storage) · Nodemailer · Vitest · Playwright
 
 ## Getting started
 
-Requires Node.js 20.9 or newer.
+Requires Node.js 20.9 or newer and a Supabase project (the free tier is fine).
 
 ```bash
 npm install
@@ -24,42 +26,38 @@ cp .env.example .env.local   # then fill in the values
 npm run dev                  # http://localhost:3000
 ```
 
-Without Supabase settings, development saves content to `.data/content.json` and file uploads are disabled. The admin panel is at `/admin`.
+Without Supabase settings the landing page and the example at `/demo` work, but nobody can sign up.
 
 ## Environment variables
 
-| Variable                                             | Required         | Purpose                                                                                          |
-| ---------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------ |
-| `ADMIN_PASSWORD`                                     | yes              | First admin password. Once you change it in the admin, the new one (stored hashed) is used.      |
-| `SESSION_SECRET`                                     | yes              | 32+ random characters that sign admin sessions. Changing it, or the password, logs everyone out. |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`          | production       | Content storage and file uploads. Server-only; never exposed to the browser.                     |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`   | for contact form | Outgoing mail. Gmail needs an App Password.                                                      |
-| `NEXT_PUBLIC_SITE_URL`                               | recommended      | Public URL for canonical links, sitemap and social cards (auto-detected on Vercel).              |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | optional         | Shared rate limits across serverless instances. Otherwise limits are per instance.               |
-
-Generate a session secret:
-
-```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
-```
+| Variable                                             | Required         | Purpose                                                                                  |
+| ---------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------------- |
+| `SUPABASE_URL`                                       | yes              | Supabase project URL.                                                                    |
+| `SUPABASE_PUBLISHABLE_KEY`                           | yes              | Publishable key (`sb_publishable_…`) used to sign users in. Legacy: `SUPABASE_ANON_KEY`. |
+| `SUPABASE_SERVICE_ROLE_KEY`                          | yes              | Secret key for portfolios, files and account deletion. Server-only.                      |
+| `NEXT_PUBLIC_SITE_URL`                               | recommended      | Public URL for email links, canonical links, sitemap and social cards (auto on Vercel).  |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`   | yes              | Sends sign-up and reset codes, and contact-form messages. Gmail needs an App Password.   |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | strongly advised | Shared rate limits across serverless instances. Otherwise limits are per instance.       |
 
 ## Supabase setup
 
-1. Create a project and copy the **Project URL** and **service_role** key into the environment.
-2. In **SQL Editor**, run [`supabase/schema.sql`](supabase/schema.sql). It creates the `portfolio_content` table (with Row Level Security on) and the public `resume`, `project-docs` and `images` buckets.
-3. Log in to `/admin` and click **Save changes** once to store the initial content.
+1. Create a project. From **Project Settings → API**, copy the **Project URL**, the **publishable** key and a **secret** key into the environment (API Keys page; the legacy anon and service_role keys also work until Supabase retires them).
+2. In **SQL Editor**, run [`supabase/schema.sql`](supabase/schema.sql) once. It creates the `portfolios` table (Row Level Security on, server-only access) and the `resume`, `project-docs` and `images` storage buckets.
+3. **Authentication → Providers → Email:** keep **Confirm email** on. Passwords need at least 6 characters (Supabase's minimum; raise it there and in `src/lib/passwordPolicy.ts` together).
+4. Nothing else: the site emails the codes itself (see `SMTP_*`), so Supabase's own SMTP, templates and email rate limits are not used. Codes are 6–10 digits (Supabase → Authentication → Emails sets the length) and expire after an hour.
 
-Until the first save, the site shows the bundled content in [`src/lib/content/seed.json`](src/lib/content/seed.json).
+### Moving the original single-owner site over
 
-## Admin password
+1. Sign up and choose your username.
+2. In **SQL Editor**, copy the old content into your portfolio and publish it (replace `your-username`):
 
-- **Change it:** in the dashboard, click **Change password**. It asks for the current password, and every other signed-in device is signed out.
-- **Add a recovery Gmail first:** sign in, open **Account & recovery email**, enter your Gmail and current password, then type the 6-digit code emailed to it. Reset codes go only to this address.
-- **Forgot it:** on the login page, click **Forgot password?**, then type the 6-digit code from your recovery Gmail along with a new password. A code works once, expires in 10 minutes and stops working after 5 wrong tries.
-- **Where it lives:** until you change it, the password is `ADMIN_PASSWORD`. After that, a salted scrypt hash is stored in row 2 of the `portfolio_content` table and `ADMIN_PASSWORD` is ignored. Local development uses the same database, so it uses the same password.
-- **Locked out with no email?** In Supabase, open **Table Editor → portfolio_content** and delete the row with `id = 2`. Logging in with `ADMIN_PASSWORD` works again.
+   ```sql
+   update public.portfolios
+     set data = (select data from public.portfolio_content where id = 1), published = true
+     where username = 'your-username';
+   ```
 
-Password changes need Supabase (the same `portfolio_content` table as the site content, no extra setup). Codes are sent through the SMTP settings (the `SMTP_USER` account is only the sender).
+Old `/admin/...` addresses redirect to `/login` and `/dashboard`.
 
 ## Scripts
 
@@ -74,46 +72,50 @@ Password changes need Supabase (the same `portfolio_content` table as the site c
 | `npm run test:e2e`                | Browser smoke tests (Playwright) against a production build. Run `npx playwright install chromium` once first, or set `PW_CHANNEL=msedge` to use an installed browser. |
 | `npm run check`                   | Typecheck, lint, format check and unit tests together.                                                                                                                 |
 
-CI runs all of these on every push and pull request (`.github/workflows/ci.yml`).
+CI runs all of these on every push to `main` and every pull request (`.github/workflows/ci.yml`).
 
 ## Project structure
 
 ```
 src/
 ├── app/
-│   ├── page.tsx                 # Public page (server component, ISR)
-│   ├── layout.tsx               # Root layout, fonts, base metadata
-│   ├── opengraph-image.tsx      # Social preview image
-│   ├── robots.ts, sitemap.ts    # SEO routes
-│   ├── admin/                   # Login and dashboard pages
+│   ├── page.tsx                     # Landing page
+│   ├── [username]/                  # Public portfolios (ISR) and their social images
+│   ├── demo/                        # Example portfolio
+│   ├── login, signup, forgot-password/
+│   ├── auth/confirm/                # Where email links land
+│   ├── dashboard/                   # Editor, private preview, account settings
+│   ├── robots.ts, sitemap.ts        # SEO routes
 │   └── api/
-│       ├── auth/login, logout   # Session cookie
-│       ├── content/             # PUT: validate and publish content
-│       ├── uploads/             # POST: resume, project PDFs, profile photo
-│       └── contact/             # POST: contact form email
+│       ├── auth/                    # signup, verify, resend, login, logout, forgot, reset, password
+│       ├── portfolio/               # POST create, PUT save, publish
+│       ├── uploads/                 # POST: resume, project PDFs, profile photo
+│       ├── account/                 # DELETE: delete the account
+│       └── contact/                 # POST: message a portfolio's owner
 ├── components/
-│   ├── sections/                # Public page sections (server components)
-│   ├── site/                    # Interactive pieces: header, PDF viewer, contact form
-│   ├── admin/                   # Dashboard, editors, form fields
-│   └── ui/                      # Icons, modal behaviour
+│   ├── sections/                    # Portfolio sections (server components)
+│   ├── site/                        # Portfolio view, header, PDF viewer, contact form
+│   ├── admin/                       # Dashboard, editors, account forms
+│   └── ui/                          # Icons, modal behaviour
 ├── lib/
-│   ├── content/                 # Schema (zod), storage, view helpers, seed content
-│   ├── auth/                    # Admin password hashing, storage and resets
-│   ├── session.ts               # Signed session tokens
-│   ├── rateLimit.ts, http.ts    # Request guards
-│   ├── storage.ts, uploads.ts   # Supabase Storage
-│   └── mailer.ts, contact.ts    # Contact form
-└── proxy.ts                     # Redirects for /admin routes
-supabase/schema.sql              # Database and storage setup
-tests/unit, e2e/                 # Vitest and Playwright tests
+│   ├── supabase/                    # Auth (per-request, cookies) and service-role clients
+│   ├── portfolios.ts                # Portfolio storage, always scoped to the owner
+│   ├── authApi.ts                   # Route helpers: current user, error responses
+│   ├── username.ts, passwordPolicy.ts
+│   ├── content/                     # Schema (zod), defaults, view helpers, example content
+│   ├── rateLimit.ts, http.ts        # Request guards
+│   ├── storage.ts, uploads.ts       # Supabase Storage, per-user folders
+│   └── mailer.ts, contact.ts        # Contact form
+└── proxy.ts                         # Refreshes sessions and guards /dashboard
+supabase/schema.sql                  # Database and storage setup
+tests/unit, e2e/                     # Vitest and Playwright tests
 ```
 
 ## Deployment (Vercel)
 
 1. Import the repository in Vercel.
 2. Add the environment variables above for **Production** (and Preview if you use it).
-3. Deploy. Content edits in the admin panel go live without a redeploy.
+3. Finish the Supabase setup above, with your production address in the URL settings.
+4. Deploy. Portfolio edits go live without a redeploy.
 
-## License
-
-Personal portfolio. All rights reserved.
+The Vercel Hobby plan is for non-commercial use; a site that charges users or shows ads needs Pro.

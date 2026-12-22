@@ -3,9 +3,6 @@ import { defineConfig, devices } from '@playwright/test';
 const PORT = 3100;
 const isCI = Boolean(process.env.CI);
 
-/** Test-only credentials for the throwaway server below. Never real values. */
-export const E2E_ADMIN_PASSWORD = 'e2e-admin-password';
-
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
@@ -31,16 +28,15 @@ export default defineConfig({
     timeout: 240_000,
     reuseExistingServer: !isCI,
     env: {
-      ADMIN_PASSWORD: E2E_ADMIN_PASSWORD,
-      SESSION_SECRET: 'e2e-session-secret-at-least-32-characters',
       NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`,
-      // Empty values keep .env from supplying real services: the site serves the bundled seed content
-      // and sends no email.
+      // Empty values keep .env from supplying real services: no accounts or portfolios exist,
+      // /demo serves the bundled example, and no email is sent.
       SUPABASE_URL: '',
+      SUPABASE_ANON_KEY: '',
+      SUPABASE_PUBLISHABLE_KEY: '',
       SUPABASE_SERVICE_ROLE_KEY: '',
       SMTP_PASS: '',
       SMTP_USER: '',
-      ADMIN_EMAIL: '',
       UPSTASH_REDIS_REST_URL: '',
       UPSTASH_REDIS_REST_TOKEN: '',
     },

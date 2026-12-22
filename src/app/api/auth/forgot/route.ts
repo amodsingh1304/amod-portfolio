@@ -1,50 +1,29 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { createPasswordResetCode, credentialErrorResponse } from '@/lib/auth/admin';
-import { readCredentials } from '@/lib/auth/store';
+import { cleanEmail, errorResponse, readBody } from '@/lib/authApi';
+import { TooManyCodesError, sendResetCode } from '@/lib/emailCodes';
 import { NO_STORE, isSameOrigin, jsonError, tooManyRequests } from '@/lib/http';
-import { isMailConfigured, sendPasswordResetCode } from '@/lib/mailer';
-import { CODE_MINUTES } from '@/lib/passwordPolicy';
 import { clientIp, rateLimit } from '@/lib/rateLimit';
 
-const HOUR_MS = 60 * 60 * 1000;
-const NOT_SET_UP = "Password reset by email isn't set up for this site.";
-const NO_RECOVERY_EMAIL =
-  'No recovery email has been added yet. Log in with your password and add one on the Account page.';
-
 /**
- * Emails a one-time reset code to the recovery email the admin added on the Account page, and
- * nowhere else. Anyone can ask; only that inbox receives it.
+ * Emails a password reset code (sent by this site). Answers the same whether or not the address
+ * has an account, so this cannot be used to find out who has signed up.
  */
 export async function POST(request: NextRequest) {
   if (!isSameOrigin(request)) return jsonError('Forbidden', 403);
 
-  if (!isMailConfigured()) {
-    console.error('Password reset email is not set up: set SMTP_USER and SMTP_PASS.');
-    return jsonError(NOT_SET_UP, 503);
-  }
+  const limit = await rateLimit(`forgot:${clientIp(request)}`, 5, 60 * 60 * 1000);
+  if (limit.limited) return tooManyRequests('Too many reset requests. Try again later.', limit);
 
-  // Per visitor, and overall, so nobody can flood the admin's inbox from many addresses.
-  for (const [key, max] of [[`forgot:${clientIp(request)}`, 3] as const, ['forgot:all', 5] as const]) {
-    const limit = await rateLimit(key, max, HOUR_MS);
-    if (limit.limited) return tooManyRequests('Too many reset requests. Try again later.', limit);
-  }
-
-  let recipient: string | null;
-  let code: string;
-  try {
-    recipient = (await readCredentials()).recoveryEmail;
-    if (!recipient) return jsonError(NO_RECOVERY_EMAIL, 409);
-    code = await createPasswordResetCode();
-  } catch (error) {
-    return credentialErrorResponse(error, NOT_SET_UP);
-  }
+  const body = await readBody<{ email: unknown }>(request);
+  if (body instanceof NextResponse) return body;
+  const email = cleanEmail(body.email);
+  if (!email) return jsonError('Enter a valid email address', 400);
 
   try {
-    await sendPasswordResetCode(recipient, code, CODE_MINUTES);
+    await sendResetCode(email);
+    return NextResponse.json({ success: true }, { headers: NO_STORE });
   } catch (error) {
-    console.error('Sending the password reset email failed:', error);
-    return jsonError('The email could not be sent. Please try again later.', 502);
+    if (error instanceof TooManyCodesError) return jsonError(error.message, 429);
+    return errorResponse(error);
   }
-
-  return NextResponse.json({ success: true }, { headers: NO_STORE });
 }

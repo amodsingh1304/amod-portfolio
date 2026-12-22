@@ -1,42 +1,36 @@
 import { NextResponse, type NextRequest } from 'next/server';
-import { credentialErrorResponse, resetAdminPassword } from '@/lib/auth/admin';
-import { HttpError, NO_STORE, isSameOrigin, jsonError, readJson, tooManyRequests } from '@/lib/http';
+import { authErrorResponse, cleanEmail, errorResponse, readBody } from '@/lib/authApi';
+import { NO_STORE, isSameOrigin, jsonError, tooManyRequests } from '@/lib/http';
 import { codeProblem, normalizeCode, passwordProblem } from '@/lib/passwordPolicy';
 import { clientIp, rateLimit } from '@/lib/rateLimit';
+import { createAuthClient } from '@/lib/supabase/auth';
 
-const WINDOW_MS = 15 * 60 * 1000;
-
-/** Sets a new password using the code emailed by /api/auth/forgot. */
+/** Sets a new password with the code from the reset email. The user ends up signed in. */
 export async function POST(request: NextRequest) {
   if (!isSameOrigin(request)) return jsonError('Forbidden', 403);
 
-  // Per visitor, and overall, so spreading guesses over many addresses does not help either.
-  for (const [key, max] of [[`reset:${clientIp(request)}`, 10] as const, ['reset:all', 20] as const]) {
-    const limit = await rateLimit(key, max, WINDOW_MS);
-    if (limit.limited) return tooManyRequests('Too many attempts. Try again later.', limit);
-  }
+  const limit = await rateLimit(`reset:${clientIp(request)}`, 10, 15 * 60 * 1000);
+  if (limit.limited) return tooManyRequests('Too many attempts. Try again later.', limit);
 
-  let body: { code?: unknown; newPassword?: unknown };
-  try {
-    body = ((await readJson(request, 2048)) ?? {}) as typeof body;
-  } catch (error) {
-    if (error instanceof HttpError) return jsonError(error.message, error.status);
-    throw error;
-  }
-
-  const code = typeof body.code === 'string' ? normalizeCode(body.code) : body.code;
-  const problem = codeProblem(code) ?? passwordProblem(body.newPassword);
+  const body = await readBody<{ email: unknown; code: unknown; password: unknown }>(request);
+  if (body instanceof NextResponse) return body;
+  const email = cleanEmail(body.email);
+  if (!email) return jsonError('Enter a valid email address', 400);
+  const code = typeof body.code === 'string' ? normalizeCode(body.code) : '';
+  const problem = codeProblem(code) ?? passwordProblem(body.password);
   if (problem) return jsonError(problem, 400);
 
   try {
-    const result = await resetAdminPassword(code as string, body.newPassword as string);
-    if (result === 'wrong') return jsonError('That code is not right. Check the email and try again.', 400);
-    if (result === 'expired') {
-      return jsonError('This code has expired or was tried too many times. Send a new one.', 410);
-    }
-  } catch (error) {
-    return credentialErrorResponse(error, "Password reset isn't available right now.");
-  }
+    const supabase = await createAuthClient();
+    const verified = await supabase.auth.verifyOtp({ email, token: code, type: 'recovery' });
+    if (verified.error) return authErrorResponse(verified.error);
 
-  return NextResponse.json({ success: true }, { headers: NO_STORE });
+    const { error } = await supabase.auth.updateUser({ password: body.password as string });
+    if (error) return authErrorResponse(error);
+    // Other devices may still hold the old password's session; end them.
+    await supabase.auth.signOut({ scope: 'others' });
+    return NextResponse.json({ success: true }, { headers: NO_STORE });
+  } catch (error) {
+    return errorResponse(error);
+  }
 }

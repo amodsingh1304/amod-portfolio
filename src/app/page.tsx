@@ -1,68 +1,69 @@
 import type { Metadata } from 'next';
-import AboutSection from '@/components/sections/AboutSection';
-import ContactSection from '@/components/sections/ContactSection';
-import ExperienceSection from '@/components/sections/ExperienceSection';
-import ProjectsSection from '@/components/sections/ProjectsSection';
-import SiteFooter from '@/components/sections/SiteFooter';
-import SkillsSection from '@/components/sections/SkillsSection';
-import { DocumentViewerProvider } from '@/components/site/DocumentViewer';
-import RevealOnScroll from '@/components/site/RevealOnScroll';
-import SiteHeader from '@/components/site/SiteHeader';
-import { getPublishedContent } from '@/lib/content/store';
-import { initialsOf, navItemsOf, summaryOf, visibleResume } from '@/lib/content/view';
+import Link from 'next/link';
 
-// Rendered on the server and cached. Saving in the admin panel refreshes it immediately;
-// this is only a safety net.
-export const revalidate = 3600;
+export const metadata: Metadata = {
+  title: 'Create your developer portfolio',
+  description:
+    'Build a portfolio with your skills, experience, projects and resume, and share it at your own address.',
+  alternates: { canonical: '/' },
+};
 
-export async function generateMetadata(): Promise<Metadata> {
-  const content = await getPublishedContent();
-  const { name, title } = content.hero;
-  const pageTitle = [name, title].filter(Boolean).join(' — ') || 'Portfolio';
-  const description = summaryOf(content);
+const FEATURES = [
+  { title: 'Your own address', text: 'Share one link: yoursite.com/your-name.' },
+  { title: 'Everything in one place', text: 'About, skills, experience, projects, resume and contact.' },
+  { title: 'Edit any time', text: 'Change anything in your dashboard and it updates instantly.' },
+  { title: 'Get messages', text: 'Visitors reach you through a contact form, without seeing your inbox.' },
+];
 
-  return {
-    title: pageTitle,
-    description,
-    alternates: { canonical: '/' },
-    openGraph: { type: 'profile', url: '/', title: pageTitle, description, siteName: name || undefined },
-    twitter: { card: 'summary_large_image', title: pageTitle, description },
-  };
-}
-
-export default async function HomePage() {
-  const content = await getPublishedContent();
-  const { hero, about, skills, experience, projects, contact, settings } = content;
-  const resume = visibleResume(content);
-
+export default function LandingPage() {
   return (
-    <DocumentViewerProvider>
-      <SiteHeader
-        name={hero.name}
-        showName={settings.hero.showName && Boolean(hero.name)}
-        logo={settings.hero.showLogo ? hero.logo || null : undefined}
-        initials={initialsOf(hero.name)}
-        navItems={navItemsOf(content)}
-        resume={resume && { title: 'Resume', ...resume }}
-      />
+    <main id="main" className="min-h-screen">
+      <header className="container-p flex items-center justify-between py-6">
+        <span className="text-gradient-primary text-xl font-bold">Portfolio</span>
+        <nav aria-label="Account" className="flex items-center gap-4">
+          <Link href="/login" className="text-slate-300 transition hover:text-amber-300">
+            Log in
+          </Link>
+          <Link
+            href="/signup"
+            className="btn-gradient rounded-full px-5 py-2 font-medium text-white transition hover:brightness-110"
+          >
+            Sign up
+          </Link>
+        </nav>
+      </header>
 
-      <main id="main" tabIndex={-1} className="min-h-screen bg-transparent text-slate-50 outline-none">
-        {settings.showHero && (
-          <AboutSection hero={hero} about={about} settings={settings.hero} resume={resume} />
-        )}
-        {settings.showSkills && (
-          <SkillsSection categories={skills.categories.filter((item) => item.visible)} />
-        )}
-        {settings.showExperience && <ExperienceSection items={experience.filter((item) => item.visible)} />}
-        {settings.showProjects && <ProjectsSection projects={projects.filter((item) => item.visible)} />}
-        {settings.showContact && <ContactSection contact={contact} settings={settings.contact} />}
-      </main>
+      <section className="container-p py-20 text-center md:py-28">
+        <h1 className="text-gradient-primary mx-auto max-w-3xl text-4xl font-extrabold leading-tight md:text-5xl lg:text-6xl">
+          Create your developer portfolio in minutes
+        </h1>
+        <p className="mx-auto mt-6 max-w-2xl text-lg text-slate-300">
+          Sign up, fill in your profile, and share your own page with recruiters and clients.
+        </p>
+        <div className="mt-10 flex flex-wrap justify-center gap-4">
+          <Link
+            href="/signup"
+            className="btn-gradient rounded-full px-8 py-3 text-lg font-semibold text-white transition hover:brightness-110"
+          >
+            Create your portfolio
+          </Link>
+          <Link
+            href="/demo"
+            className="rounded-full border border-white/20 px-8 py-3 text-lg font-medium text-slate-200 transition hover:bg-white/5"
+          >
+            See an example
+          </Link>
+        </div>
+      </section>
 
-      <SiteFooter name={hero.name} />
-      <RevealOnScroll />
-      <noscript>
-        <style>{'.reveal{opacity:1;transform:none}'}</style>
-      </noscript>
-    </DocumentViewerProvider>
+      <section aria-label="Features" className="container-p grid gap-6 pb-24 sm:grid-cols-2 lg:grid-cols-4">
+        {FEATURES.map((feature) => (
+          <div key={feature.title} className="rounded-2xl border border-white/10 bg-surface/60 p-6">
+            <h2 className="mb-2 text-lg font-semibold text-amber-300">{feature.title}</h2>
+            <p className="text-slate-400">{feature.text}</p>
+          </div>
+        ))}
+      </section>
+    </main>
   );
 }

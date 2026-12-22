@@ -1,29 +1,38 @@
+import { createServerClient } from '@supabase/ssr';
 import { NextResponse, type NextRequest } from 'next/server';
-import { isAuthenticated } from '@/lib/session';
-
-const LOGIN = '/admin/login';
-const DASHBOARD = '/admin/dashboard';
-/** Admin pages a signed-out visitor must be able to open. */
-const PUBLIC_PAGES = new Set([LOGIN, '/admin/forgot-password', '/admin/reset-password']);
 
 /**
- * Sends signed-out visitors to the login page before any admin page code runs. This checks only
- * the cookie's signature (no database read); each page and API route then checks the session in
- * full, including whether a password change has ended it.
+ * For the dashboard: refreshes the Supabase session (Server Components cannot write cookies) and
+ * sends signed-out visitors to the login page before any dashboard code runs. Pages and API routes
+ * still check the user themselves; this is the fast first gate.
  */
-export function proxy(request: NextRequest) {
-  const { pathname } = request.nextUrl;
-  if (PUBLIC_PAGES.has(pathname)) return NextResponse.next();
+export async function proxy(request: NextRequest) {
+  const url = process.env.SUPABASE_URL;
+  const key = process.env.SUPABASE_PUBLISHABLE_KEY || process.env.SUPABASE_ANON_KEY;
+  const login = new URL('/login', request.url);
+  login.searchParams.set('next', request.nextUrl.pathname);
+  if (!url || !key) return NextResponse.redirect(login);
 
-  if (!isAuthenticated(request.cookies)) {
-    return NextResponse.redirect(new URL(LOGIN, request.url));
-  }
-  if (pathname === '/admin' || pathname === '/admin/') {
-    return NextResponse.redirect(new URL(DASHBOARD, request.url));
-  }
-  return NextResponse.next();
+  let response = NextResponse.next({ request });
+  const supabase = createServerClient(url, key, {
+    cookies: {
+      getAll: () => request.cookies.getAll(),
+      setAll(cookiesToSet, headers) {
+        for (const { name, value } of cookiesToSet) request.cookies.set(name, value);
+        response = NextResponse.next({ request });
+        for (const { name, value, options } of cookiesToSet) response.cookies.set(name, value, options);
+        for (const [header, value] of Object.entries(headers)) response.headers.set(header, value);
+      },
+    },
+  });
+
+  const { data } = await supabase.auth.getUser();
+  if (!data.user) return NextResponse.redirect(login);
+
+  response.headers.set('Cache-Control', 'private, no-store');
+  return response;
 }
 
 export const config = {
-  matcher: ['/admin', '/admin/:path*'],
+  matcher: ['/dashboard', '/dashboard/:path*'],
 };
