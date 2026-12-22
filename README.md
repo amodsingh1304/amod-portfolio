@@ -102,7 +102,7 @@ src/
 │   ├── portfolios.ts                # Portfolio storage, always scoped to the owner
 │   ├── authApi.ts                   # Route helpers: current user, error responses
 │   ├── username.ts, passwordPolicy.ts
-│   ├── content/                     # Schema (zod), defaults, view helpers, example content
+│   ├── content/                     # Schema (zod), section kinds, categories, defaults, example content
 │   ├── rateLimit.ts, http.ts        # Request guards
 │   ├── storage.ts, uploads.ts       # Supabase Storage, per-user folders
 │   └── mailer.ts, contact.ts        # Contact form

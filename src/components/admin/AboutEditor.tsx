@@ -1,19 +1,22 @@
 'use client';
 
-import { FileField, Panel, SectionTitle, TextField, Toggle, dangerButton } from '@/components/admin/fields';
-import type { EditorProps } from '@/components/admin/types';
-import type { HeroSettings, PortfolioContent } from '@/lib/content/schema';
+import {
+  FileField,
+  Panel,
+  SectionTitle,
+  TextField,
+  Toggle,
+  dangerButton,
+  linkButton,
+} from '@/components/admin/fields';
+import { patchItem, removeItem, type EditorProps } from '@/components/admin/types';
+import type { HeroSettings, PortfolioContent, Statistic } from '@/lib/content/schema';
+import { newId } from '@/lib/id';
 import { UPLOAD_RULES, formatBytes } from '@/lib/uploads';
 
 type Hero = PortfolioContent['hero'];
-type Statistics = PortfolioContent['about']['statistics'];
 
-const STAT_FIELDS: { key: keyof Statistics; label: string }[] = [
-  { key: 'years', label: 'Years experience' },
-  { key: 'projects', label: 'Projects completed' },
-  { key: 'technologies', label: 'Technologies' },
-  { key: 'satisfaction', label: 'Client satisfaction' },
-];
+const MAX_STATISTICS = 4;
 
 export default function AboutEditor({ content, update, upload, uploadsEnabled }: EditorProps) {
   const { hero, about, settings } = content;
@@ -21,11 +24,8 @@ export default function AboutEditor({ content, update, upload, uploadsEnabled }:
   const setHero = (patch: Partial<Hero>) => update((c) => ({ ...c, hero: { ...c.hero, ...patch } }));
   const setShown = (key: keyof HeroSettings) => (checked: boolean) =>
     update((c) => ({ ...c, settings: { ...c.settings, hero: { ...c.settings.hero, [key]: checked } } }));
-  const setStat = (key: keyof Statistics) => (value: string) =>
-    update((c) => ({
-      ...c,
-      about: { ...c.about, statistics: { ...c.about.statistics, [key]: value } },
-    }));
+  const setStatistics = (next: Statistic[]) =>
+    update((c) => ({ ...c, about: { ...c.about, statistics: next } }));
 
   async function handlePhoto(file: File) {
     const uploaded = await upload('image', file);
@@ -137,18 +137,46 @@ export default function AboutEditor({ content, update, upload, uploadsEnabled }:
             checked={settings.hero.showStatistics}
             onChange={setShown('showStatistics')}
           />
-          <div className="grid gap-4 sm:grid-cols-2">
-            {STAT_FIELDS.map(({ key, label }) => (
-              <TextField
-                key={key}
-                label={label}
-                value={about.statistics[key]}
-                maxLength={20}
-                onChange={setStat(key)}
-              />
+          <ul className="space-y-4">
+            {about.statistics.map((stat, index) => (
+              <li key={stat.id} className="grid items-end gap-3 sm:grid-cols-[1fr_1fr_auto]">
+                <TextField
+                  label={`Label ${index + 1}`}
+                  value={stat.label}
+                  maxLength={40}
+                  placeholder="Experience"
+                  onChange={(label) => setStatistics(patchItem(about.statistics, stat.id, { label }))}
+                />
+                <TextField
+                  label={`Value ${index + 1}`}
+                  value={stat.value}
+                  maxLength={30}
+                  placeholder="5 Years"
+                  onChange={(value) => setStatistics(patchItem(about.statistics, stat.id, { value }))}
+                />
+                <button
+                  type="button"
+                  onClick={() => setStatistics(removeItem(about.statistics, stat.id))}
+                  aria-label={`Remove statistic ${index + 1}`}
+                  className={`${dangerButton} py-3 text-left`}
+                >
+                  Remove
+                </button>
+              </li>
             ))}
-          </div>
-          <p className="text-xs text-slate-400">Empty statistics are not shown.</p>
+          </ul>
+          {about.statistics.length < MAX_STATISTICS && (
+            <button
+              type="button"
+              onClick={() => setStatistics([...about.statistics, { id: newId(), label: '', value: '' }])}
+              className={linkButton}
+            >
+              + Add statistic
+            </button>
+          )}
+          <p className="text-xs text-slate-400">
+            Up to {MAX_STATISTICS}. Ones without a value are not shown.
+          </p>
         </div>
       </Panel>
     </div>

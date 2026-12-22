@@ -68,6 +68,9 @@ describe('view helpers', () => {
       hero: { name: 'Amod Kumar Singh', title: 'Developer' },
       about: { content: 'First   paragraph.\n\n\nSecond paragraph.' },
       resume: { url: 'https://files.example.com/cv.pdf', fileName: 'cv.pdf' },
+      skills: { categories: [{ title: 'Hidden', skills: ['x'] }] },
+      experience: [{ company: 'Acme' }],
+      contact: { email: 'a@example.com' },
       settings: { showSkills: false },
     });
     if (!result.success) throw new Error(describeIssues(result.error).join());
@@ -89,13 +92,8 @@ describe('view helpers', () => {
     expect(summaryOf(content, 10)).toBe('First par…');
   });
 
-  it('lists only visible sections in the nav', () => {
-    expect(navItemsOf(content).map((item) => item.id)).toEqual([
-      'about',
-      'experience',
-      'projects',
-      'contact',
-    ]);
+  it('lists only sections visitors can see in the nav', () => {
+    expect(navItemsOf(content).map((item) => item.id)).toEqual(['about', 'experience', 'contact']);
   });
 
   it('offers the resume only when shown and uploaded', () => {

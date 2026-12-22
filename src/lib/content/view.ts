@@ -1,4 +1,5 @@
 import type { PortfolioContent } from '@/lib/content/schema';
+import { sectionTitle, visibleSections } from '@/lib/content/sections';
 
 export type NavItem = { id: string; label: string };
 
@@ -25,16 +26,19 @@ export function summaryOf(content: PortfolioContent, maxLength = 160): string {
   return text.length > maxLength ? `${text.slice(0, maxLength - 1).trimEnd()}…` : text;
 }
 
-export function navItemsOf({ settings }: PortfolioContent): NavItem[] {
+export function hasContactDetails({ contact, settings }: PortfolioContent): boolean {
+  return (
+    settings.showContact && Boolean(contact.email || contact.location || contact.github || contact.linkedin)
+  );
+}
+
+/** Links to what is actually on the page. */
+export function navItemsOf(content: PortfolioContent): NavItem[] {
   return [
-    { id: 'about', label: 'About', show: settings.showHero },
-    { id: 'skills', label: 'Skills', show: settings.showSkills },
-    { id: 'experience', label: 'Experience', show: settings.showExperience },
-    { id: 'projects', label: 'Projects', show: settings.showProjects },
-    { id: 'contact', label: 'Contact', show: settings.showContact },
-  ]
-    .filter((item) => item.show)
-    .map(({ id, label }) => ({ id, label }));
+    ...(content.settings.showHero ? [{ id: 'about', label: 'About' }] : []),
+    ...visibleSections(content).map((section) => ({ id: section.id, label: sectionTitle(section) })),
+    ...(hasContactDetails(content) ? [{ id: 'contact', label: 'Contact' }] : []),
+  ];
 }
 
 /** The resume to offer visitors, or null when hidden or not uploaded. */
@@ -43,20 +47,9 @@ export function visibleResume({ resume, settings }: PortfolioContent) {
 }
 
 /** Why a portfolio is too empty to show the public, or null when it is ready. */
-export function publishProblem({
-  hero,
-  about,
-  skills,
-  experience,
-  projects,
-}: PortfolioContent): string | null {
-  if (!hero.name) return 'Add your name in the About tab and save before you publish.';
-  const hasSomething =
-    Boolean(about.content) ||
-    skills.categories.some((category) => category.visible && category.skills.length > 0) ||
-    experience.some((item) => item.visible) ||
-    projects.some((project) => project.visible);
-  return hasSomething
+export function publishProblem(content: PortfolioContent): string | null {
+  if (!content.hero.name) return 'Add your name in the About tab and save before you publish.';
+  return content.about.content || visibleSections(content).length > 0
     ? null
-    : 'Your portfolio is still empty. Add an introduction, a skill, a job or a project, save, then publish.';
+    : 'Your portfolio is still empty. Write an introduction or fill in a section, save, then publish.';
 }

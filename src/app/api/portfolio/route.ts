@@ -2,7 +2,7 @@ import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { errorResponse, readBody, requireUser } from '@/lib/authApi';
 import { referencedFiles, starterContent } from '@/lib/content/defaults';
-import { describeIssues, parseContent } from '@/lib/content/schema';
+import { CATEGORY_IDS, describeIssues, parseContent } from '@/lib/content/schema';
 import { HttpError, NO_STORE, isSameOrigin, jsonError, readJson, tooManyRequests } from '@/lib/http';
 import { createPortfolio, isUsernameTaken, savePortfolioContent } from '@/lib/portfolios';
 import { rateLimit } from '@/lib/rateLimit';
@@ -12,13 +12,18 @@ import { normalizeUsername, usernameProblem } from '@/lib/username';
 const MAX_BODY_BYTES = 1024 * 1024;
 const VERSION_HEADER = 'x-portfolio-version';
 
-/** Creates the signed-in user's portfolio with the username and name they chose. */
+/** Creates the signed-in user's portfolio with the username, name and category they chose. */
 export async function POST(request: NextRequest) {
   if (!isSameOrigin(request)) return jsonError('Forbidden', 403);
   const user = await requireUser();
   if (user instanceof NextResponse) return user;
 
-  const body = await readBody<{ username: unknown; name: unknown }>(request);
+  const body = await readBody<{
+    username: unknown;
+    name: unknown;
+    category: unknown;
+    title: unknown;
+  }>(request);
   if (body instanceof NextResponse) return body;
   const username = typeof body.username === 'string' ? normalizeUsername(body.username) : '';
   const problem = usernameProblem(username);
@@ -27,11 +32,16 @@ export async function POST(request: NextRequest) {
   if (!name) return jsonError('Enter your name', 400);
   if (name.length > 100) return jsonError('Your name must be 100 characters or fewer', 400);
 
+  const category = CATEGORY_IDS.find((id) => id === body.category);
+  if (!category) return jsonError('Choose what you do', 400);
+  const title = typeof body.title === 'string' ? body.title.trim() : '';
+  if (title.length > 200) return jsonError('Your job title must be 200 characters or fewer', 400);
+
   try {
     if (await isUsernameTaken(username)) {
       return jsonError('That username is taken. Please choose another', 409);
     }
-    const portfolio = await createPortfolio(user.id, username, starterContent(name));
+    const portfolio = await createPortfolio(user.id, username, starterContent(name, category, title));
     return NextResponse.json({ success: true, username: portfolio.username }, { headers: NO_STORE });
   } catch (error) {
     return errorResponse(error);

@@ -1,14 +1,13 @@
 import AboutSection from '@/components/sections/AboutSection';
 import ContactSection from '@/components/sections/ContactSection';
-import ExperienceSection from '@/components/sections/ExperienceSection';
-import ProjectsSection from '@/components/sections/ProjectsSection';
+import SectionBlock from '@/components/sections/SectionBlock';
 import SiteFooter from '@/components/sections/SiteFooter';
-import SkillsSection from '@/components/sections/SkillsSection';
 import { DocumentViewerProvider } from '@/components/site/DocumentViewer';
 import RevealOnScroll from '@/components/site/RevealOnScroll';
 import SiteHeader from '@/components/site/SiteHeader';
 import type { PortfolioContent } from '@/lib/content/schema';
-import { initialsOf, navItemsOf, visibleResume } from '@/lib/content/view';
+import { sectionTitle, visibleSections } from '@/lib/content/sections';
+import { hasContactDetails, initialsOf, navItemsOf, visibleResume } from '@/lib/content/view';
 
 /** One person's portfolio page. Sections with nothing in them are left out. */
 export default function PortfolioView({
@@ -18,9 +17,12 @@ export default function PortfolioView({
   content: PortfolioContent;
   username: string;
 }) {
-  const visible = withoutEmptySections(content);
-  const { hero, about, skills, experience, projects, contact, settings } = visible;
-  const resume = visibleResume(visible);
+  const { hero, about, contact, settings } = content;
+  const sections = visibleSections(content);
+  const showContact = hasContactDetails(content);
+  const resume = visibleResume(content);
+  // The main button leads to their work, or to whatever comes first.
+  const featured = sections.find(({ kind }) => kind === 'projects') ?? sections[0];
 
   return (
     <DocumentViewerProvider>
@@ -29,20 +31,25 @@ export default function PortfolioView({
         showName={settings.hero.showName && Boolean(hero.name)}
         logo={settings.hero.showLogo ? hero.logo || null : undefined}
         initials={initialsOf(hero.name)}
-        navItems={navItemsOf(visible)}
+        navItems={navItemsOf(content)}
         resume={resume && { title: 'Resume', ...resume }}
       />
 
       <main id="main" tabIndex={-1} className="min-h-screen bg-transparent text-slate-50 outline-none">
         {settings.showHero && (
-          <AboutSection hero={hero} about={about} settings={settings.hero} resume={resume} />
+          <AboutSection
+            hero={hero}
+            about={about}
+            settings={settings.hero}
+            resume={resume}
+            featured={featured ? { id: featured.id, title: sectionTitle(featured) } : null}
+            showContact={showContact}
+          />
         )}
-        {settings.showSkills && <SkillsSection categories={skills.categories} />}
-        {settings.showExperience && <ExperienceSection items={experience} />}
-        {settings.showProjects && <ProjectsSection projects={projects} />}
-        {settings.showContact && (
-          <ContactSection contact={contact} settings={settings.contact} username={username} />
-        )}
+        {sections.map((section) => (
+          <SectionBlock key={section.id} section={section} />
+        ))}
+        {showContact && <ContactSection contact={contact} settings={settings.contact} username={username} />}
       </main>
 
       <SiteFooter name={hero.name} />
@@ -52,27 +59,4 @@ export default function PortfolioView({
       </noscript>
     </DocumentViewerProvider>
   );
-}
-
-/** Hidden items removed, and sections turned off when nothing in them is left to show. */
-function withoutEmptySections(content: PortfolioContent): PortfolioContent {
-  const categories = content.skills.categories.filter((item) => item.visible && item.skills.length > 0);
-  const experience = content.experience.filter((item) => item.visible);
-  const projects = content.projects.filter((item) => item.visible);
-  const { contact, settings } = content;
-  const hasContact = Boolean(contact.email || contact.github || contact.linkedin);
-
-  return {
-    ...content,
-    skills: { categories },
-    experience,
-    projects,
-    settings: {
-      ...settings,
-      showSkills: settings.showSkills && categories.length > 0,
-      showExperience: settings.showExperience && experience.length > 0,
-      showProjects: settings.showProjects && projects.length > 0,
-      showContact: settings.showContact && hasContact,
-    },
-  };
 }

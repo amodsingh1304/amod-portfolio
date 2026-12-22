@@ -11,10 +11,13 @@ export default function AuthCard({
   title,
   children,
   footer,
+  wide = false,
 }: {
   title: string;
   children: ReactNode;
   footer?: ReactNode;
+  /** Room for more than a short form. */
+  wide?: boolean;
 }) {
   return (
     <main id="main" className="flex min-h-screen flex-col items-center justify-center px-4 py-10">
@@ -24,8 +27,10 @@ export default function AuthCard({
       >
         <span aria-hidden="true">←</span> Back to home
       </Link>
-      <div className="w-full max-w-md rounded-2xl bg-gradient-to-br from-amber-500/50 via-orange-500/30 to-rose-500/50 p-[1px]">
-        <div className="rounded-2xl bg-canvas/95 p-8">
+      <div
+        className={`w-full ${wide ? 'max-w-3xl' : 'max-w-md'} rounded-2xl bg-gradient-to-br from-amber-500/50 via-orange-500/30 to-rose-500/50 p-[1px]`}
+      >
+        <div className="rounded-2xl bg-canvas/95 p-6 sm:p-8">
           <h1 className="text-gradient-primary mb-6 text-center text-3xl font-bold">{title}</h1>
           {children}
           {footer && <div className="mt-6 space-y-3 text-center">{footer}</div>}

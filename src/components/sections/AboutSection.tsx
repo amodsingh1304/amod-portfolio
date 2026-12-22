@@ -10,21 +10,18 @@ type Props = {
   about: PortfolioContent['about'];
   settings: PortfolioContent['settings']['hero'];
   resume: DocumentRef | null;
+  /** The section the main button leads to. */
+  featured: { id: string; title: string } | null;
+  showContact: boolean;
 };
 
 const STAT_ICONS = [ClockIcon, CodeIcon, LayersIcon, HeartIcon];
 
-export default function AboutSection({ hero, about, settings, resume }: Props) {
+export default function AboutSection({ hero, about, settings, resume, featured, showContact }: Props) {
   const paragraphs = paragraphsOf(about.content);
-  const { years, projects, technologies, satisfaction } = about.statistics;
-  const stats = [
-    { label: 'Experience', value: years ? `${years} Years` : '' },
-    { label: 'Projects shipped', value: projects },
-    { label: 'Stack surface area', value: technologies },
-    { label: 'Client satisfaction', value: satisfaction },
-  ]
-    .map((stat, index) => ({ ...stat, Icon: STAT_ICONS[index], accent: accentAt(index) }))
-    .filter((stat) => stat.value);
+  const stats = about.statistics
+    .filter((stat) => stat.value)
+    .map((stat, index) => ({ ...stat, Icon: STAT_ICONS[index], accent: accentAt(index) }));
 
   const showTitle = settings.showTitle && hero.title;
   const showStats = settings.showStatistics && stats.length > 0;
@@ -64,9 +61,9 @@ export default function AboutSection({ hero, about, settings, resume }: Props) {
 
               {showStats && (
                 <dl className="grid w-full grid-cols-1 gap-3 lg:w-72">
-                  {stats.map(({ label, value, Icon, accent }) => (
+                  {stats.map(({ id, label, value, Icon, accent }) => (
                     <div
-                      key={label}
+                      key={id}
                       className="card-shine flex min-h-[60px] items-center gap-4 rounded-xl border border-slate-800 bg-surface p-4 transition hover:border-slate-600 hover:bg-surface-hover"
                     >
                       <div
@@ -85,7 +82,7 @@ export default function AboutSection({ hero, about, settings, resume }: Props) {
             </div>
           )}
 
-          {(settings.showButtons || resume) && (
+          {((settings.showButtons && (featured || showContact)) || resume) && (
             <div className="mb-10 flex flex-wrap gap-4">
               {resume && (
                 <div className="inline-flex overflow-hidden rounded-lg border border-amber-500/60">
@@ -107,18 +104,22 @@ export default function AboutSection({ hero, about, settings, resume }: Props) {
               )}
               {settings.showButtons && (
                 <>
-                  <a
-                    href="#projects"
-                    className="btn-shine btn-gradient inline-flex items-center rounded-lg px-6 py-3 font-medium text-white transition hover:brightness-110"
-                  >
-                    View projects
-                  </a>
-                  <a
-                    href="#contact"
-                    className="btn-shine inline-flex items-center rounded-lg border border-orange-500/50 px-6 py-3 font-medium text-orange-300 transition hover:border-orange-400 hover:text-white"
-                  >
-                    Get in touch
-                  </a>
+                  {featured && (
+                    <a
+                      href={`#${featured.id}`}
+                      className="btn-shine btn-gradient inline-flex items-center rounded-lg px-6 py-3 font-medium text-white transition hover:brightness-110"
+                    >
+                      View {featured.title.toLowerCase()}
+                    </a>
+                  )}
+                  {showContact && (
+                    <a
+                      href="#contact"
+                      className="btn-shine inline-flex items-center rounded-lg border border-orange-500/50 px-6 py-3 font-medium text-orange-300 transition hover:border-orange-400 hover:text-white"
+                    >
+                      Get in touch
+                    </a>
+                  )}
                 </>
               )}
             </div>

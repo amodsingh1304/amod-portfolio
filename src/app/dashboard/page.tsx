@@ -34,7 +34,7 @@ export default async function DashboardPage() {
   if (!portfolio) {
     const suggested = typeof user.user_metadata?.username === 'string' ? user.user_metadata.username : '';
     return (
-      <AuthCard title="Create your portfolio">
+      <AuthCard title="Create your portfolio" wide>
         <SetupForm suggested={normalizeUsername(suggested)} />
       </AuthCard>
     );

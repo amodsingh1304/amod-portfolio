@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { categoriesWith } from '@/lib/content/categories';
 import { newId } from '@/lib/id';
 import { safeUrl } from '@/lib/url';
 import { EMAIL_PATTERN } from '@/lib/constants';
@@ -52,34 +53,66 @@ const documentSchema = z
 // Content schema
 // ---------------------------------------------------------------------------
 
-const skillCategorySchema = z.object({
-  id: itemId,
-  title: text(100),
-  skills: list(100, 60),
-  visible: flag,
-});
+export const CATEGORY_IDS = ['engineer', 'doctor', 'teacher', 'freelancer', 'student', 'other'] as const;
 
-const experienceSchema = z.object({
-  id: itemId,
-  company: text(150),
-  position: text(150),
-  project: text(200),
-  period: text(60),
-  description: list(500, 50),
-  technologies: list(60, 60),
-  visible: flag,
-});
+export const SECTION_KIND_IDS = [
+  'skills',
+  'experience',
+  'education',
+  'projects',
+  'services',
+  'testimonials',
+  'certificates',
+  'details',
+  'text',
+] as const;
 
-const projectSchema = z.object({
+/** One shape for every kind of item; sections.ts says which fields each kind uses. */
+const itemSchema = z.object({
   id: itemId,
   title: text(200),
-  description: text(2000),
-  technologies: list(60, 60),
-  features: list(500, 50),
+  subtitle: text(200),
+  detail: text(200),
+  period: text(60),
+  text: text(5000),
+  points: list(500, 50),
+  tags: list(100, 60),
   link: link(),
   document: documentSchema,
   visible: flag,
 });
+
+const sectionSchema = z.object({
+  /** Also the section's anchor on the page. */
+  id: itemId,
+  kind: z.enum(SECTION_KIND_IDS),
+  title: text(60),
+  intro: text(300),
+  /** The categories it is shown for. Empty means all of them: a section the owner added. */
+  categories: z.array(z.enum(CATEGORY_IDS)).max(CATEGORY_IDS.length).default([]),
+  visible: flag,
+  items: z.array(itemSchema).max(50, 'At most 50 entries').default([]),
+});
+
+/** Anchors the page itself uses. */
+const RESERVED_ANCHORS = new Set(['about', 'contact', 'main', 'mobile-menu']);
+
+const sectionsSchema = z
+  .array(sectionSchema)
+  .max(40, 'At most 40 sections, including those kept for other categories')
+  .default([])
+  .transform((sections) => {
+    // Anchors must be unique and safe in a URL, whatever was sent.
+    const used = new Set(RESERVED_ANCHORS);
+    return sections.map((section) => {
+      const ok = /^[a-z0-9-]+$/i.test(section.id) && !used.has(section.id);
+      const id = ok ? section.id : newId();
+      used.add(id);
+      return { ...section, id };
+    });
+  });
+
+const statisticSchema = z.object({ id: itemId, label: text(40), value: text(30) });
 
 const heroSettingsSchema = z
   .object({
@@ -103,6 +136,7 @@ const contactSettingsSchema = z
   .prefault({});
 
 export const contentSchema = z.object({
+  category: z.enum(CATEGORY_IDS).default('engineer'),
   hero: z
     .object({
       name: text(100),
@@ -114,23 +148,10 @@ export const contentSchema = z.object({
   about: z
     .object({
       content: text(20000),
-      statistics: z
-        .object({
-          years: text(20),
-          projects: text(20),
-          technologies: text(20),
-          satisfaction: text(20),
-        })
-        .prefault({}),
+      statistics: z.array(statisticSchema).max(4, 'At most 4 statistics').default([]),
     })
     .prefault({}),
-  skills: z
-    .object({
-      categories: z.array(skillCategorySchema).max(30, 'At most 30 skill categories').default([]),
-    })
-    .prefault({}),
-  experience: z.array(experienceSchema).max(30, 'At most 30 experience entries').default([]),
-  projects: z.array(projectSchema).max(50, 'At most 50 projects').default([]),
+  sections: sectionsSchema,
   contact: z
     .object({
       email,
@@ -143,9 +164,6 @@ export const contentSchema = z.object({
   settings: z
     .object({
       showHero: flag,
-      showSkills: flag,
-      showExperience: flag,
-      showProjects: flag,
       showContact: flag,
       showResume: flag,
       hero: heroSettingsSchema,
@@ -155,9 +173,11 @@ export const contentSchema = z.object({
 });
 
 export type PortfolioContent = z.output<typeof contentSchema>;
-export type SkillCategory = PortfolioContent['skills']['categories'][number];
-export type ExperienceItem = PortfolioContent['experience'][number];
-export type Project = PortfolioContent['projects'][number];
+export type Category = PortfolioContent['category'];
+export type Section = PortfolioContent['sections'][number];
+export type SectionKind = Section['kind'];
+export type SectionItem = Section['items'][number];
+export type Statistic = PortfolioContent['about']['statistics'][number];
 export type DocumentRef = PortfolioContent['resume'];
 export type ContentSettings = PortfolioContent['settings'];
 export type HeroSettings = ContentSettings['hero'];
@@ -184,16 +204,95 @@ function withVisibility(items: unknown, flags: unknown): unknown {
   );
 }
 
+/** Renames the fields of old items to the shared item shape. */
+function mapItems(items: unknown, map: (item: UnknownRecord) => UnknownRecord): unknown {
+  if (!Array.isArray(items)) return items;
+  return items.map((item) => (isRecord(item) ? { id: item.id, visible: item.visible, ...map(item) } : item));
+}
+
+/** The four fixed numbers portfolios used to have, with the labels they were shown under. */
+function legacyStatistics(input: unknown): unknown {
+  if (Array.isArray(input) || input === undefined || input === null) return input;
+  const { years, projects, technologies, satisfaction } = record(input);
+  return [
+    { id: 'years', label: 'Experience', value: years ? `${years} Years` : '' },
+    { id: 'projects', label: 'Projects shipped', value: projects },
+    { id: 'technologies', label: 'Stack surface area', value: technologies },
+    { id: 'satisfaction', label: 'Client satisfaction', value: satisfaction },
+  ];
+}
+
+/** The fixed Skills, Experience and Projects sections portfolios used to have. */
+function legacySections(data: UnknownRecord, settings: UnknownRecord): UnknownRecord[] {
+  const experience = isRecord(data.experience) ? [data.experience] : data.experience;
+  return [
+    {
+      id: 'skills',
+      kind: 'skills',
+      title: 'Skills',
+      intro: 'Technologies I use to build reliable, scalable solutions.',
+      visible: settings.showSkills,
+      items: mapItems(
+        withVisibility(record(data.skills).categories, record(settings.skills).showCategories),
+        ({ title, skills }) => ({ title, tags: skills }),
+      ),
+    },
+    {
+      id: 'experience',
+      kind: 'experience',
+      title: 'Experience',
+      visible: settings.showExperience,
+      items: mapItems(
+        withVisibility(experience, record(settings.experience).showItems),
+        ({ position, company, project, period, description, technologies }) => ({
+          title: position,
+          subtitle: company,
+          detail: project,
+          period,
+          points: description,
+          tags: technologies,
+        }),
+      ),
+    },
+    {
+      id: 'projects',
+      kind: 'projects',
+      title: 'Projects',
+      visible: settings.showProjects,
+      items: mapItems(
+        withVisibility(data.projects, record(settings.projects).showItems),
+        ({ title, description, features, technologies, link, document }) => ({
+          title,
+          text: description,
+          points: features,
+          tags: technologies,
+          link,
+          document,
+        }),
+      ),
+    },
+  ];
+}
+
+/** Sections saved before they recorded their categories: recognised by their kind and heading. */
+function withCategories(sections: unknown): unknown {
+  if (!Array.isArray(sections)) return sections;
+  return sections.map((section) =>
+    isRecord(section) && section.categories === undefined
+      ? { ...section, categories: categoriesWith(section.kind, section.title) }
+      : section,
+  );
+}
+
 /**
- * Accepts every shape this site has stored over time (separate hero/about,
- * merged about, settings arrays) and returns the current shape.
+ * Accepts every shape this site has stored over time (separate hero/about, merged about, settings
+ * arrays, fixed sections) and returns the current shape.
  */
 export function migrateLegacyContent(input: unknown): UnknownRecord {
   const data = record(input);
   const hero = record(data.hero);
   const about = record(data.about);
   const settings = record(data.settings);
-  const experience = isRecord(data.experience) ? [data.experience] : data.experience;
 
   return {
     ...data,
@@ -205,13 +304,9 @@ export function migrateLegacyContent(input: unknown): UnknownRecord {
     },
     about: {
       content: about.content ?? hero.description,
-      statistics: about.statistics ?? hero.statistics,
+      statistics: legacyStatistics(about.statistics ?? hero.statistics),
     },
-    skills: {
-      categories: withVisibility(record(data.skills).categories, record(settings.skills).showCategories),
-    },
-    experience: withVisibility(experience, record(settings.experience).showItems),
-    projects: withVisibility(data.projects, record(settings.projects).showItems),
+    sections: withCategories(data.sections === undefined ? legacySections(data, settings) : data.sections),
     settings: {
       ...settings,
       showHero: settings.showHero ?? settings.showAbout,
@@ -225,7 +320,7 @@ export function parseContent(input: unknown) {
   return contentSchema.safeParse(migrateLegacyContent(input));
 }
 
-/** Human-readable validation messages, e.g. `projects.2.title: Must be 200 characters or fewer`. */
+/** Human-readable validation messages, e.g. `sections.0.title: Must be 200 characters or fewer`. */
 export function describeIssues(error: z.ZodError, limit = 10): string[] {
   return error.issues.slice(0, limit).map((issue) => {
     const path = issue.path.join('.');

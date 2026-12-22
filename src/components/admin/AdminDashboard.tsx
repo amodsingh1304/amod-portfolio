@@ -2,13 +2,20 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import AboutEditor from '@/components/admin/AboutEditor';
 import ContactEditor from '@/components/admin/ContactEditor';
-import ExperienceEditor from '@/components/admin/ExperienceEditor';
-import ProjectsEditor from '@/components/admin/ProjectsEditor';
 import ResumeEditor from '@/components/admin/ResumeEditor';
-import SkillsEditor from '@/components/admin/SkillsEditor';
+import SectionEditor from '@/components/admin/SectionEditor';
+import SectionsManager from '@/components/admin/SectionsManager';
 import {
   UnauthorizedError,
   logoutRequest,
@@ -18,19 +25,27 @@ import {
 } from '@/components/admin/api';
 import type { ContentUpdater, EditorProps } from '@/components/admin/types';
 import type { DocumentRef, PortfolioContent } from '@/lib/content/schema';
+import { sectionTitle, sectionsInUse } from '@/lib/content/sections';
 import { publishProblem } from '@/lib/content/view';
 import type { UploadKind } from '@/lib/uploads';
 
-const TABS = [
-  { id: 'about', label: 'About', Editor: AboutEditor },
-  { id: 'skills', label: 'Skills', Editor: SkillsEditor },
-  { id: 'experience', label: 'Experience', Editor: ExperienceEditor },
-  { id: 'projects', label: 'Projects', Editor: ProjectsEditor },
-  { id: 'resume', label: 'Resume', Editor: ResumeEditor },
-  { id: 'contact', label: 'Contact', Editor: ContactEditor },
-] as const;
+type Tab = { id: string; label: string; render: (props: EditorProps) => ReactNode };
 
-type TabId = (typeof TABS)[number]['id'];
+/** Fixed tabs around one tab per section, in the order visitors see them. */
+function tabsFor(content: PortfolioContent): Tab[] {
+  return [
+    { id: 'sections', label: 'Sections', render: (props) => <SectionsManager {...props} /> },
+    { id: 'about', label: 'About', render: (props) => <AboutEditor {...props} /> },
+    ...sectionsInUse(content).map((section) => ({
+      id: `section-${section.id}`,
+      label: sectionTitle(section),
+      render: (props: EditorProps) => <SectionEditor key={section.id} {...props} section={section} />,
+    })),
+    { id: 'resume', label: 'Resume', render: (props) => <ResumeEditor {...props} /> },
+    { id: 'contact', label: 'Contact', render: (props) => <ContactEditor {...props} /> },
+  ];
+}
+
 type Notice = { kind: 'success' | 'error' | 'info'; text: string };
 
 type Props = {
@@ -53,14 +68,14 @@ export default function AdminDashboard({
   const router = useRouter();
   const [content, setContent] = useState(initialContent);
   const [savedContent, setSavedContent] = useState(initialContent);
-  const [activeTab, setActiveTab] = useState<TabId>('about');
+  const [activeTab, setActiveTab] = useState('about');
   const [saving, setSaving] = useState(false);
   const [published, setPublished] = useState(initialPublished);
   // Sent with every save; the server refuses a save made on top of an older version.
   const version = useRef(initialVersion);
   const [publishing, setPublishing] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
-  const tabRefs = useRef<Partial<Record<TabId, HTMLButtonElement | null>>>({});
+  const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const headerRef = useRef<HTMLElement>(null);
   // The tab bar sticks just below the header, whose height changes when it wraps on narrow screens.
   const [headerHeight, setHeaderHeight] = useState(0);
@@ -172,18 +187,21 @@ export default function AdminDashboard({
     router.refresh();
   }
 
+  const tabs = tabsFor(content);
+  // A section's tab disappears with the section, for example after a save from another editor.
+  const current = tabs.find((tab) => tab.id === activeTab) ?? tabs[0];
+
   // Arrow keys move between tabs, as the WAI-ARIA tabs pattern expects.
   function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
     const offset = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
     if (!offset) return;
     event.preventDefault();
-    const next = TABS[(index + offset + TABS.length) % TABS.length].id;
+    const next = tabs[(index + offset + tabs.length) % tabs.length].id;
     setActiveTab(next);
     tabRefs.current[next]?.focus();
   }
 
   const editorProps: EditorProps = { content, update, upload, uploadsEnabled };
-  const { Editor } = TABS.find((tab) => tab.id === activeTab)!;
 
   return (
     <div className="min-h-screen">
@@ -278,10 +296,10 @@ export default function AdminDashboard({
           role="tablist"
           aria-label="Content sections"
           style={{ top: headerHeight }}
-          className="sticky z-10 mb-8 flex flex-wrap gap-2 rounded-xl border border-white/10 bg-surface/95 p-2 shadow-lg backdrop-blur-sm"
+          className="sticky z-10 mb-8 flex gap-2 overflow-x-auto rounded-xl md:flex-wrap border border-white/10 bg-surface/95 p-2 shadow-lg backdrop-blur-sm"
         >
-          {TABS.map((tab, index) => {
-            const selected = tab.id === activeTab;
+          {tabs.map((tab, index) => {
+            const selected = tab === current;
             return (
               <button
                 key={tab.id}
@@ -296,7 +314,7 @@ export default function AdminDashboard({
                 tabIndex={selected ? 0 : -1}
                 onClick={() => setActiveTab(tab.id)}
                 onKeyDown={(event) => onTabKeyDown(event, index)}
-                className={`rounded-lg px-4 py-2 font-medium transition ${
+                className={`max-w-[14rem] shrink-0 truncate rounded-lg px-4 py-2 font-medium transition ${
                   selected ? 'btn-gradient text-white shadow-lg' : 'text-slate-300 hover:bg-white/5'
                 }`}
               >
@@ -308,11 +326,11 @@ export default function AdminDashboard({
 
         <section
           role="tabpanel"
-          id={`panel-${activeTab}`}
-          aria-labelledby={`tab-${activeTab}`}
+          id={`panel-${current.id}`}
+          aria-labelledby={`tab-${current.id}`}
           className="rounded-2xl border border-white/10 bg-canvas/60 p-6"
         >
-          <Editor {...editorProps} />
+          {current.render(editorProps)}
         </section>
       </main>
     </div>
@@ -322,7 +340,13 @@ export default function AdminDashboard({
 /** The live address, with a copy button, so it is easy to share. */
 function ShareLink({ username }: { username: string }) {
   const [copied, setCopied] = useState(false);
-  const url = `${typeof window === 'undefined' ? '' : window.location.origin}/${username}`;
+  // The server doesn't know the address the browser used, so it is filled in after loading.
+  const origin = useSyncExternalStore(
+    () => () => {},
+    () => window.location.origin,
+    () => '',
+  );
+  const url = `${origin}/${username}`;
 
   async function copy() {
     try {
@@ -343,7 +367,6 @@ function ShareLink({ username }: { username: string }) {
           target="_blank"
           rel="noopener noreferrer"
           className="break-all font-medium underline"
-          suppressHydrationWarning
         >
           {url}
         </a>

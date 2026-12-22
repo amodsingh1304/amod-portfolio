@@ -8,11 +8,15 @@ function parse(input: unknown) {
   return result.data;
 }
 
+/** The entries of the first section of a kind. */
+const itemsOf = (content: ReturnType<typeof parse>, kind: string) =>
+  content.sections.find((section) => section.kind === kind)?.items ?? [];
+
 describe('parseContent', () => {
   it('fills every field from an empty object', () => {
     const content = parse({});
     expect(content.hero).toEqual({ name: '', title: '', headline: '', logo: '' });
-    expect(content.skills.categories).toEqual([]);
+    expect(content.sections.every((section) => section.items.length === 0)).toBe(true);
     expect(content.resume).toEqual({ url: '', fileName: '' });
     expect(content.settings.showHero).toBe(true);
     expect(content.settings.hero.showLogo).toBe(true);
@@ -22,8 +26,8 @@ describe('parseContent', () => {
   it('parses the bundled seed content', () => {
     const content = parse(seed);
     expect(content.hero.name).toBe('Amod Kumar Singh');
-    expect(content.projects.length).toBeGreaterThan(0);
-    expect(content.projects.every((project) => project.id && project.visible)).toBe(true);
+    expect(itemsOf(content, 'projects').length).toBeGreaterThan(0);
+    expect(itemsOf(content, 'projects').every((project) => project.id && project.visible)).toBe(true);
   });
 
   it('migrates the old hero/about split and settings arrays', () => {
@@ -46,26 +50,26 @@ describe('parseContent', () => {
     });
 
     expect(content.about.content).toBe('Legacy text');
-    expect(content.about.statistics.years).toBe('2');
+    expect(content.about.statistics[0]).toEqual({ id: 'years', label: 'Experience', value: '2 Years' });
     expect(content.settings.showHero).toBe(false);
     expect(content.settings.hero.showName).toBe(false);
-    expect(content.skills.categories.map((c) => c.visible)).toEqual([true, false]);
-    expect(content.experience).toHaveLength(1);
-    expect(content.experience[0]).toMatchObject({ company: 'Solo Inc', visible: false });
-    expect(content.experience[0].description).toEqual(['line one', 'line two']);
-    expect(content.projects[0]).not.toHaveProperty('demoLink');
+    expect(itemsOf(content, 'skills').map((c) => c.visible)).toEqual([true, false]);
+    expect(itemsOf(content, 'experience')).toHaveLength(1);
+    expect(itemsOf(content, 'experience')[0]).toMatchObject({ subtitle: 'Solo Inc', visible: false });
+    expect(itemsOf(content, 'experience')[0].points).toEqual(['line one', 'line two']);
+    expect(itemsOf(content, 'projects')[0]).not.toHaveProperty('demoLink');
   });
 
   it('keeps existing item ids and creates missing ones', () => {
     const content = parse({ projects: [{ id: 'keep-me', title: 'A' }, { title: 'B' }] });
-    expect(content.projects[0].id).toBe('keep-me');
-    expect(content.projects[1].id).toMatch(/\S+/);
+    expect(itemsOf(content, 'projects')[0].id).toBe('keep-me');
+    expect(itemsOf(content, 'projects')[1].id).toMatch(/\S+/);
   });
 
   it('removes blank list entries and trims text', () => {
     const content = parse({ projects: [{ title: '  Spaced  ', features: ['a', '', '  ', 'b'] }] });
-    expect(content.projects[0].title).toBe('Spaced');
-    expect(content.projects[0].features).toEqual(['a', 'b']);
+    expect(itemsOf(content, 'projects')[0].title).toBe('Spaced');
+    expect(itemsOf(content, 'projects')[0].points).toEqual(['a', 'b']);
   });
 
   it('sanitizes links', () => {
@@ -78,15 +82,15 @@ describe('parseContent', () => {
     expect(content.hero.logo).toBe('');
     expect(content.contact.github).toBe('https://github.com/me');
     expect(content.contact.linkedin).toBe('');
-    expect(content.projects[0].link).toBe('https://example.com/x');
-    expect(content.projects[0].document).toEqual({ url: '', fileName: '' });
+    expect(itemsOf(content, 'projects')[0].link).toBe('https://example.com/x');
+    expect(itemsOf(content, 'projects')[0].document).toEqual({ url: '', fileName: '' });
     expect(content.resume.url).toBe('http://files.example.com/cv.pdf');
   });
 
   it('allows a same-site path only for the profile photo', () => {
     const content = parse({ hero: { logo: '/uploads/me.jpg' }, projects: [{ link: '/somewhere' }] });
     expect(content.hero.logo).toBe('/uploads/me.jpg');
-    expect(content.projects[0].link).toBe('');
+    expect(itemsOf(content, 'projects')[0].link).toBe('');
   });
 
   it('rejects oversized text and invalid emails with readable messages', () => {

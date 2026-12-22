@@ -2,15 +2,18 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 
 export const metadata: Metadata = {
-  title: 'Create your developer portfolio',
+  title: 'Create your portfolio',
   description:
-    'Build a portfolio with your skills, experience, projects and resume, and share it at your own address.',
+    'Portfolios for engineers, doctors, teachers, freelancers, students and everyone else, at your own address.',
   alternates: { canonical: '/' },
 };
 
 const FEATURES = [
   { title: 'Your own address', text: 'Share one link: yoursite.com/your-name.' },
-  { title: 'Everything in one place', text: 'About, skills, experience, projects, resume and contact.' },
+  {
+    title: 'Everything in one place',
+    text: 'Sections that suit your work, plus your resume and contact details.',
+  },
   { title: 'Edit any time', text: 'Change anything in your dashboard and it updates instantly.' },
   { title: 'Get messages', text: 'Visitors reach you through a contact form, without seeing your inbox.' },
 ];
@@ -35,10 +38,11 @@ export default function LandingPage() {
 
       <section className="container-p py-20 text-center md:py-28">
         <h1 className="text-gradient-primary mx-auto max-w-3xl text-4xl font-extrabold leading-tight md:text-5xl lg:text-6xl">
-          Create your developer portfolio in minutes
+          Create your portfolio in minutes
         </h1>
         <p className="mx-auto mt-6 max-w-2xl text-lg text-slate-300">
-          Sign up, fill in your profile, and share your own page with recruiters and clients.
+          For engineers, doctors, teachers, freelancers, students and everyone else. Pick what you do, fill in
+          your sections, and share your own page.
         </p>
         <div className="mt-10 flex flex-wrap justify-center gap-4">
           <Link

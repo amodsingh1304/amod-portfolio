@@ -51,6 +51,19 @@ export const BriefcaseIcon = (props: IconProps) => (
   </Icon>
 );
 
+export const GraduationIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M12 4 1 9l11 5 11-5-11-5zM5 11v5c0 1.5 3 3.5 7 3.5s7-2 7-3.5v-5M23 9v6" />
+  </Icon>
+);
+
+export const AwardIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx="12" cy="8" r="6" />
+    <path d="M8.5 13 7 22l5-3 5 3-1.5-9" />
+  </Icon>
+);
+
 export const DownloadIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M12 4v12m0 0l-5-5m5 5l5-5M5 20h14" />

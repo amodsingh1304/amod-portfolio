@@ -11,10 +11,16 @@ const file = (bucket: string, path: string) => `${SUPABASE}/storage/v1/object/pu
 
 describe('content defaults', () => {
   it('starts a new account with their name and empty sections', () => {
-    const content = starterContent('Priya Sharma');
+    const content = starterContent('Priya Sharma', 'doctor');
     expect(content.hero.name).toBe('Priya Sharma');
-    expect(content.projects).toEqual([]);
-    expect(content.experience).toEqual([]);
+    expect(content.category).toBe('doctor');
+    expect(content.sections.map((section) => section.title)).toEqual([
+      'Specialities',
+      'Qualifications',
+      'Experience',
+      'Clinic & timings',
+    ]);
+    expect(content.sections.every((section) => section.items.length === 0)).toBe(true);
     expect(referencedFiles(content)).toEqual([]);
   });
 
@@ -79,15 +85,18 @@ describe('portfolio versions', () => {
 
 describe('publishing', () => {
   it('needs a name and something to show', () => {
-    expect(publishProblem(starterContent(''))).toMatch(/name/);
-    const named = starterContent('Priya Sharma');
+    expect(publishProblem(starterContent('', 'other'))).toMatch(/name/);
+    const named = starterContent('Priya Sharma', 'other');
     expect(publishProblem(named)).toMatch(/empty/);
     expect(publishProblem({ ...named, about: { ...named.about, content: 'Hello' } })).toBeNull();
     expect(publishProblem(demoContent())).toBeNull();
   });
 
   it('does not count hidden items', () => {
-    const hidden = demoContent().projects.map((project) => ({ ...project, visible: false }));
-    expect(publishProblem({ ...starterContent('Priya'), projects: hidden })).toMatch(/empty/);
+    const sections = demoContent().sections.map((section) => ({
+      ...section,
+      items: section.items.map((item) => ({ ...item, visible: false })),
+    }));
+    expect(publishProblem({ ...starterContent('Priya', 'other'), sections })).toMatch(/empty/);
   });
 });
