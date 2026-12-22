@@ -41,3 +41,22 @@ export function navItemsOf({ settings }: PortfolioContent): NavItem[] {
 export function visibleResume({ resume, settings }: PortfolioContent) {
   return settings.showResume && resume.url ? resume : null;
 }
+
+/** Why a portfolio is too empty to show the public, or null when it is ready. */
+export function publishProblem({
+  hero,
+  about,
+  skills,
+  experience,
+  projects,
+}: PortfolioContent): string | null {
+  if (!hero.name) return 'Add your name in the About tab and save before you publish.';
+  const hasSomething =
+    Boolean(about.content) ||
+    skills.categories.some((category) => category.visible && category.skills.length > 0) ||
+    experience.some((item) => item.visible) ||
+    projects.some((project) => project.visible);
+  return hasSomething
+    ? null
+    : 'Your portfolio is still empty. Add an introduction, a skill, a job or a project, save, then publish.';
+}

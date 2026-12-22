@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { demoContent, referencedFiles, starterContent } from '@/lib/content/defaults';
+import { publishProblem } from '@/lib/content/view';
 import { sameInstant } from '@/lib/portfolios';
 import { ownedFilesByBucket, staleUnusedFiles } from '@/lib/storage';
 
@@ -73,5 +74,20 @@ describe('portfolio versions', () => {
   it('tells apart moments a microsecond apart, and garbage', () => {
     expect(sameInstant('2026-12-15T10:00:00.123456+00:00', '2026-12-15T10:00:00.123457+00:00')).toBe(false);
     expect(sameInstant('not a date', '2026-12-15T10:00:00Z')).toBe(false);
+  });
+});
+
+describe('publishing', () => {
+  it('needs a name and something to show', () => {
+    expect(publishProblem(starterContent(''))).toMatch(/name/);
+    const named = starterContent('Priya Sharma');
+    expect(publishProblem(named)).toMatch(/empty/);
+    expect(publishProblem({ ...named, about: { ...named.about, content: 'Hello' } })).toBeNull();
+    expect(publishProblem(demoContent())).toBeNull();
+  });
+
+  it('does not count hidden items', () => {
+    const hidden = demoContent().projects.map((project) => ({ ...project, visible: false }));
+    expect(publishProblem({ ...starterContent('Priya'), projects: hidden })).toMatch(/empty/);
   });
 });

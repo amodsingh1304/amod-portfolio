@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { toContent } from '@/lib/content/defaults';
 import type { PortfolioContent } from '@/lib/content/schema';
+import { publishProblem } from '@/lib/content/view';
 import { getSupabase } from '@/lib/supabase/admin';
 import { isUsername } from '@/lib/username';
 
@@ -39,6 +40,11 @@ export class UsernameTakenError extends Error {
   constructor() {
     super('That username is taken. Please choose another');
   }
+}
+
+/** The portfolio is too empty to be public; the message says what to add. */
+export class PortfolioNotReadyError extends Error {
+  override name = 'PortfolioNotReadyError';
 }
 
 /** The portfolio changed since the editor loaded it (another tab or device saved first). */
@@ -143,6 +149,12 @@ export async function savePortfolioContent(
     throw new PortfolioConflictError();
   }
 
+  if (current.published && publishProblem(content)) {
+    throw new PortfolioNotReadyError(
+      'A published portfolio needs your name and at least one section. Unpublish it first to clear it.',
+    );
+  }
+
   // Also conditional on the version just read, in case two saves arrive at the same moment.
   const { data, error } = await client()
     .from(TABLE)
@@ -165,11 +177,16 @@ export function sameInstant(a: string, b: string): boolean {
   return !Number.isNaN(x) && x === y && micros(a) === micros(b);
 }
 
-/** Shows or hides the portfolio. Returns its username and new version. */
+/** Shows or hides the portfolio. An empty one cannot be shown. Returns its username and new version. */
 export async function setPublished(
   userId: string,
   published: boolean,
 ): Promise<{ username: string; version: string }> {
+  if (published) {
+    const current = await getOwnPortfolio(userId);
+    const problem = current && publishProblem(current.content);
+    if (problem) throw new PortfolioNotReadyError(problem);
+  }
   const { data, error } = await client()
     .from(TABLE)
     .update({ published })

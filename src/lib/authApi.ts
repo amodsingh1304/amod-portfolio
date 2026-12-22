@@ -6,6 +6,7 @@ import { EmailNotConfiguredError, TooManyCodesError } from '@/lib/emailCodes';
 import { HttpError, jsonError, readJson } from '@/lib/http';
 import {
   PortfolioConflictError,
+  PortfolioNotReadyError,
   PortfolioStoreError,
   StorageNotConfiguredError,
   UsernameTakenError,
@@ -51,19 +52,10 @@ export function errorResponse(error: unknown): NextResponse {
   if (isAuthError(error)) return authErrorResponse(error);
   if (error instanceof UsernameTakenError) return jsonError(error.message, 409);
   if (error instanceof PortfolioConflictError) return jsonError(error.message, 409, { conflict: true });
+  if (error instanceof PortfolioNotReadyError) return jsonError(error.message, 400);
   if (error instanceof PortfolioStoreError) return jsonError(error.message, 500);
   console.error('Unexpected error:', error);
   return jsonError('Something went wrong. Please try again.', 500);
-}
-
-/** A relative path to continue to after signing in: never another site. */
-export function safeNextPath(value: unknown, fallback = '/dashboard'): string {
-  return typeof value === 'string' &&
-    value.startsWith('/') &&
-    !value.startsWith('//') &&
-    !value.includes('\\')
-    ? value
-    : fallback;
 }
 
 /** Reads a small JSON object body, or returns the error response to send. */

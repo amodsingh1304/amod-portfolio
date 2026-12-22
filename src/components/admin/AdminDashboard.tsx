@@ -18,6 +18,7 @@ import {
 } from '@/components/admin/api';
 import type { ContentUpdater, EditorProps } from '@/components/admin/types';
 import type { DocumentRef, PortfolioContent } from '@/lib/content/schema';
+import { publishProblem } from '@/lib/content/view';
 import type { UploadKind } from '@/lib/uploads';
 
 const TABS = [
@@ -139,6 +140,8 @@ export default function AdminDashboard({
 
   async function togglePublished() {
     const next = !published;
+    const problem = next ? publishProblem(savedContent) : null;
+    if (problem) return setNotice({ kind: 'error', text: problem });
     if (
       next &&
       unsaved &&

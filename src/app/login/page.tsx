@@ -3,7 +3,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import AuthCard, { FormAlert, authLink } from '@/components/admin/AuthCard';
 import LoginForm from '@/components/admin/LoginForm';
-import { safeNextPath } from '@/lib/authApi';
+import { safeNextPath } from '@/lib/url';
 import { getCurrentUser } from '@/lib/supabase/auth';
 
 export const metadata: Metadata = { title: 'Log in', robots: { index: false } };

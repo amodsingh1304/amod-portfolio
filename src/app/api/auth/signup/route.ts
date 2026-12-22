@@ -27,8 +27,10 @@ function emailInUse(confirmed: boolean) {
 export async function POST(request: NextRequest) {
   if (!isSameOrigin(request)) return jsonError('Forbidden', 403);
 
-  const limit = await rateLimit(`signup:${clientIp(request)}`, 5, 60 * 60 * 1000);
-  if (limit.limited) return tooManyRequests('Too many sign-ups from here. Try again later.', limit);
+  // Generous, so typing mistakes don't lock anyone out, but enough to stop bulk email checking.
+  const ip = clientIp(request);
+  const attempts = await rateLimit(`signup-attempt:${ip}`, 30, 60 * 60 * 1000);
+  if (attempts.limited) return tooManyRequests('Too many attempts. Try again later.', attempts);
 
   const body = await readBody<Body>(request);
   if (body instanceof NextResponse) return body;
@@ -48,6 +50,10 @@ export async function POST(request: NextRequest) {
     // One account per email. An unconfirmed one keeps its password: only its owner may resend.
     const existing = await findAccountByEmail(email);
     if (existing) return emailInUse(existing.confirmed);
+
+    // Only sign-ups that get this far create an account, so only they use up the strict limit.
+    const limit = await rateLimit(`signup:${ip}`, 5, 60 * 60 * 1000);
+    if (limit.limited) return tooManyRequests('Too many sign-ups from here. Try again later.', limit);
 
     const result = await sendSignupCode(email, body.password as string, username);
     if (result === 'exists') return emailInUse(true);

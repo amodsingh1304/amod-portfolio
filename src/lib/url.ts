@@ -40,3 +40,21 @@ export function downloadUrl(url: string, fileName: string): string {
   const separator = url.includes('?') ? '&' : '?';
   return `${url}${separator}download=${encodeURIComponent(name)}`;
 }
+
+/**
+ * A path on this site to continue to after signing in: never another site. The value is resolved
+ * the way a browser would, because browsers ignore tabs and newlines and treat `\\` as `/`, so
+ * something like `/<tab>/evil.example` looks local but is not.
+ */
+export function safeNextPath(value: unknown, fallback = '/dashboard'): string {
+  if (typeof value !== 'string' || !value.startsWith('/')) return fallback;
+  const base = 'http://this-site.invalid';
+  try {
+    const url = new URL(value, base);
+    const path = `${url.pathname}${url.search}${url.hash}`;
+    // `/.//evil.example` resolves to the path `//evil.example`, which would leave the site next time.
+    return url.origin === base && !path.startsWith('//') ? path : fallback;
+  } catch {
+    return fallback;
+  }
+}

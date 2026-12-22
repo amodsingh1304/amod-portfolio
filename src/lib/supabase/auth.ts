@@ -2,6 +2,7 @@ import 'server-only';
 import { createServerClient } from '@supabase/ssr';
 import { createClient, type SupabaseClient, type User } from '@supabase/supabase-js';
 import { cookies } from 'next/headers';
+import { SESSION_COOKIE_OPTIONS } from '@/lib/supabase/cookies';
 
 /** The public key for signing users in: the publishable key (sb_publishable_…) or the legacy anon key. */
 export function publicKey(): string | undefined {
@@ -32,6 +33,7 @@ export async function createAuthClient(): Promise<SupabaseClient> {
   const store = await cookies();
 
   return createServerClient(keys.url, keys.key, {
+    cookieOptions: SESSION_COOKIE_OPTIONS,
     cookies: {
       getAll: () => store.getAll(),
       setAll(cookiesToSet) {

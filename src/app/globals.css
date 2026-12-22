@@ -219,7 +219,8 @@ h4 {
   }
 }
 
-@layer utilities {
+/* In `components`, so padding utilities such as py-20 can add to it. */
+@layer components {
   .container-p {
     max-width: var(--max);
     margin: 0 auto;

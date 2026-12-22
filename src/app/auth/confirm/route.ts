@@ -1,6 +1,6 @@
 import type { EmailOtpType } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
-import { safeNextPath } from '@/lib/authApi';
+import { safeNextPath } from '@/lib/url';
 import { getSiteUrl } from '@/lib/site';
 import { authKeys, createAuthClient } from '@/lib/supabase/auth';
 

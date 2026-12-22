@@ -12,23 +12,25 @@ import { normalizeUsername, usernameProblem } from '@/lib/username';
 const MAX_BODY_BYTES = 1024 * 1024;
 const VERSION_HEADER = 'x-portfolio-version';
 
-/** Creates the signed-in user's portfolio with the username they chose. */
+/** Creates the signed-in user's portfolio with the username and name they chose. */
 export async function POST(request: NextRequest) {
   if (!isSameOrigin(request)) return jsonError('Forbidden', 403);
   const user = await requireUser();
   if (user instanceof NextResponse) return user;
 
-  const body = await readBody<{ username: unknown }>(request);
+  const body = await readBody<{ username: unknown; name: unknown }>(request);
   if (body instanceof NextResponse) return body;
   const username = typeof body.username === 'string' ? normalizeUsername(body.username) : '';
   const problem = usernameProblem(username);
   if (problem) return jsonError(problem, 400);
+  const name = typeof body.name === 'string' ? body.name.trim() : '';
+  if (!name) return jsonError('Enter your name', 400);
+  if (name.length > 100) return jsonError('Your name must be 100 characters or fewer', 400);
 
   try {
     if (await isUsernameTaken(username)) {
       return jsonError('That username is taken. Please choose another', 409);
     }
-    const name = typeof user.user_metadata?.full_name === 'string' ? user.user_metadata.full_name : '';
     const portfolio = await createPortfolio(user.id, username, starterContent(name));
     return NextResponse.json({ success: true, username: portfolio.username }, { headers: NO_STORE });
   } catch (error) {
