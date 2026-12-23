@@ -8,17 +8,22 @@ import DeleteAccountForm from '@/components/admin/DeleteAccountForm';
 import { getOwnPortfolio } from '@/lib/portfolios';
 import { getCurrentUser } from '@/lib/supabase/auth';
 
-export const metadata: Metadata = { title: 'Account', robots: { index: false } };
+export const metadata: Metadata = { title: 'Settings', robots: { index: false } };
 
+/**
+ * The same settings outside the dashboard: for choosing a new password after a reset email, and for
+ * accounts without a portfolio yet.
+ */
 export default async function AccountPage({ searchParams }: PageProps<'/dashboard/account'>) {
   const user = await getCurrentUser();
   if (!user) redirect('/login');
   const { reset } = await searchParams;
   const portfolio = await getOwnPortfolio(user.id).catch(() => null);
+  if (portfolio && !reset) redirect('/dashboard?tab=settings');
 
   return (
     <AuthCard
-      title="Account"
+      title="Settings"
       footer={
         <Link href="/dashboard" className={authLink}>
           ← Back to dashboard

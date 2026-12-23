@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 export const authButton =
-  'btn-gradient w-full rounded-lg py-3 font-semibold text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50';
+  'btn-gradient sheen shadow-lg shadow-shade/40 w-full rounded-lg py-3 font-semibold text-pure transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50';
 
 export const authLink = 'text-amber-400 transition-colors hover:underline';
 

@@ -40,7 +40,7 @@ export default function PdfViewer({ title, url, fileName, onClose }: Props) {
           <div className="flex items-center gap-3">
             <a
               href={downloadUrl(url, fileName)}
-              className="btn-gradient rounded-full px-4 py-1.5 text-sm font-medium text-white transition hover:brightness-110"
+              className="btn-gradient rounded-full px-4 py-1.5 text-sm font-medium text-pure transition hover:brightness-110"
             >
               Download
             </a>

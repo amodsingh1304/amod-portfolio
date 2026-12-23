@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 
 // All of these use the stand-in's one account, so they run one after another.
 test.describe.configure({ mode: 'serial' });
@@ -11,21 +11,35 @@ async function logIn(page: Page) {
   await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
 }
 
+let cookies: Awaited<ReturnType<BrowserContext['cookies']>> = [];
+
+/** Opens the dashboard with an earlier login, since repeated logins are soon refused. */
+async function openDashboard(page: Page) {
+  if (cookies.length === 0) {
+    await logIn(page);
+    cookies = await page.context().cookies();
+    return;
+  }
+  await page.context().addCookies(cookies);
+  await page.goto('/dashboard');
+  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible();
+}
+
 const save = (page: Page) => page.getByRole('button', { name: 'Save changes' });
 const openTab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true }).click();
 
 test('the home page links to the dashboard once logged in', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible();
-  await logIn(page);
+  await openDashboard(page);
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'Log in' })).toBeHidden();
-  await page.getByRole('link', { name: 'Dashboard' }).click();
+  await page.getByRole('navigation', { name: 'Account' }).getByRole('link', { name: 'Dashboard' }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
 });
 
 test('next steps open the right tab and count what is done', async ({ page }) => {
-  await logIn(page);
+  await openDashboard(page);
   await expect(page.getByText('0 of 5 done')).toBeVisible();
   await page.getByRole('button', { name: 'Fill in Services' }).click();
   await expect(page.getByRole('tab', { name: 'Services', exact: true })).toHaveAttribute(
@@ -38,7 +52,7 @@ test('next steps open the right tab and count what is done', async ({ page }) =>
 });
 
 test('unsaved changes survive a closed page and can be restored', async ({ page }) => {
-  await logIn(page);
+  await openDashboard(page);
   await openTab(page, 'About');
   await page.getByLabel('Headline', { exact: true }).fill('Do not lose me');
   await expect
@@ -60,7 +74,7 @@ test('an ended login keeps the changes on screen, and saving works after logging
   page,
   context,
 }) => {
-  await logIn(page);
+  await openDashboard(page);
   await openTab(page, 'About');
   await page.getByLabel('Headline', { exact: true }).fill('Still here');
   await context.clearCookies();
@@ -79,7 +93,7 @@ test('an ended login keeps the changes on screen, and saving works after logging
 });
 
 test('a theme can be chosen, saved and previewed', async ({ page }) => {
-  await logIn(page);
+  await openDashboard(page);
   await openTab(page, 'Design');
   await page.getByLabel('Ocean').check();
   await save(page).click();
@@ -89,7 +103,7 @@ test('a theme can be chosen, saved and previewed', async ({ page }) => {
 });
 
 test('a large photo is made small before it is uploaded', async ({ page }) => {
-  await logIn(page);
+  await openDashboard(page);
   await openTab(page, 'About');
   // A noisy 2400 × 1600 picture, over the 2 MB the server takes.
   const picture = await page.evaluate(async () => {
@@ -114,4 +128,176 @@ test('a large photo is made small before it is uploaded', async ({ page }) => {
   await expect(page.getByText('File uploaded.')).toBeVisible();
   expect(sent.toString('latin1')).toContain('image/webp');
   expect(sent.length).toBeLessThan(buffer.length / 4);
+});
+
+test('switches hide a detail, and the menu works by keyboard and from far down', async ({ page }) => {
+  await openDashboard(page);
+  await openTab(page, 'About');
+  await page.getByLabel('Show headline').uncheck();
+  await expect(page.getByText('Hidden', { exact: true })).toBeVisible();
+  await save(page).click();
+  await expect(page.getByText('Changes saved.')).toBeVisible();
+  await page.reload();
+  await expect(page.getByLabel('Show headline')).not.toBeChecked();
+
+  await page.getByRole('button', { name: 'Add statistic' }).scrollIntoViewIfNeeded();
+  await page.getByRole('tab', { name: 'About', exact: true }).press('ArrowDown');
+  await expect(page.getByRole('tab', { name: 'Services', exact: true })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Services', level: 2 })).toBeInViewport();
+});
+
+test('on a phone, the dashboard fits the screen', async ({ page }) => {
+  await page.setViewportSize({ width: 340, height: 740 });
+  await openDashboard(page);
+  for (const name of ['Sections', 'Design', 'About', 'Services', 'Resume', 'Contact', 'Settings']) {
+    await openTab(page, name);
+    await expect(page.getByRole('tab', { name, exact: true })).toBeInViewport({ ratio: 0.95 });
+    const past = await page.evaluate(() =>
+      Math.max(
+        ...[...document.querySelectorAll('header *, [role="tabpanel"] *')].map(
+          (element) => element.getBoundingClientRect().right - innerWidth,
+        ),
+      ),
+    );
+    expect(past, name).toBeLessThanOrEqual(0);
+  }
+});
+
+test('settings change the password and the address, and saving still works after', async ({ page }) => {
+  page.on('dialog', (dialog) => dialog.accept());
+  await openDashboard(page);
+  await openTab(page, 'About');
+  await page.getByLabel('Headline', { exact: true }).fill('Written before moving');
+  await openTab(page, 'Settings');
+  await expect(page.getByText('owner@example.com')).toBeVisible();
+
+  // Only the names are listed until one is opened, and opening one closes the other.
+  const current = page.getByLabel('Current password', { exact: true });
+  const username = page.getByLabel('Username', { exact: true });
+  const option = (name: string) => page.locator('summary', { hasText: name });
+  await expect(option('Delete account')).toBeVisible();
+  await expect(current).toBeHidden();
+  await option('Change password').click();
+  await expect(current).toBeVisible();
+
+  const change = page.getByRole('button', { name: 'Change password' });
+  await current.fill('not the password');
+  await page.getByLabel('New password', { exact: true }).fill('a brand new password');
+  await page.getByLabel('Confirm new password', { exact: true }).fill('a brand new password');
+  await change.click();
+  await expect(page.getByText('Your current password is incorrect')).toBeVisible();
+  await current.fill('owner test password');
+  await change.click();
+  await expect(page.getByText(/^Password changed/)).toBeVisible();
+
+  await option('Change username').click();
+  await expect(username).toBeVisible();
+  await expect(current).toBeHidden();
+  for (const name of ['owner-two', 'owner']) {
+    await username.fill(name);
+    await page.getByRole('button', { name: 'Change username' }).click();
+    await expect(page.getByText(`Your portfolio is now at /${name}.`)).toBeVisible();
+    if (name === 'owner-two') {
+      await save(page).click();
+      await expect(page.getByText('Changes saved.')).toBeVisible();
+    }
+  }
+
+  // The old address of these settings leads here too.
+  await page.goto('/dashboard/account');
+  await expect(page.getByRole('heading', { name: 'Settings', level: 2 })).toBeVisible();
+});
+
+test('the side bar is on the dashboard, and asks before leaving unsaved changes', async ({ page }) => {
+  await openDashboard(page);
+  const side = page.getByRole('navigation', { name: 'Main' });
+  await expect(side.getByRole('link', { name: 'Dashboard' })).toHaveAttribute('aria-current', 'page');
+  await openTab(page, 'About');
+  await page.getByLabel('Name', { exact: true }).fill('Olive O. Owner');
+
+  page.once('dialog', (dialog) => dialog.dismiss());
+  await side.getByRole('link', { name: 'Published profiles' }).click();
+  await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Olive O. Owner');
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  page.once('dialog', (dialog) => dialog.accept());
+  await side.getByRole('link', { name: 'Published profiles' }).click();
+  await expect(page).toHaveURL(/\/portfolios$/);
+  await side.getByRole('link', { name: 'Dashboard' }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
+test('text typed while a save is running is kept', async ({ page }) => {
+  await openDashboard(page);
+  await openTab(page, 'About');
+  const headline = page.getByLabel('Headline', { exact: true });
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/api/portfolio', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await headline.fill('First');
+  await save(page).click();
+  await headline.fill('First and more');
+  release();
+  await expect(page.getByText('Changes saved.')).toBeVisible();
+  await expect(headline).toHaveValue('First and more');
+
+  // The rest is still unsaved, and saves like any other change.
+  await save(page).click();
+  await expect(save(page)).toBeDisabled();
+  await page.reload();
+  await openTab(page, 'About');
+  await expect(headline).toHaveValue('First and more');
+});
+
+test('an old tab cannot undo newer work by publishing or changing the address', async ({ page, context }) => {
+  await openDashboard(page);
+  // Enough of a portfolio that it could be published.
+  await openTab(page, 'About');
+  await page.getByLabel('Content', { exact: true }).fill('A few words about me.');
+  await save(page).click();
+  await expect(page.getByText('Changes saved.')).toBeVisible();
+  const old = await context.newPage();
+  old.on('dialog', (dialog) => dialog.accept());
+  await openDashboard(old);
+
+  await openTab(page, 'About');
+  const headline = page.getByLabel('Headline', { exact: true });
+  await headline.fill('Newer work');
+  await save(page).click();
+  await expect(page.getByText('Changes saved.')).toBeVisible();
+
+  const refused = old.getByText(/was changed in another tab or device/);
+  await old.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(refused).toBeVisible();
+  await openTab(old, 'Settings');
+  await old.locator('summary', { hasText: 'Change username' }).click();
+  await old.getByLabel('Username', { exact: true }).fill('owner-old-tab');
+  await old.getByRole('button', { name: 'Change username' }).click();
+  await expect(refused).toHaveCount(2);
+
+  await openTab(old, 'About');
+  await old.getByLabel('Headline', { exact: true }).fill('Older work');
+  const [answer] = await Promise.all([old.waitForResponse('**/api/portfolio'), save(old).click()]);
+  expect(answer.status()).toBe(409);
+  await page.reload();
+  await openTab(page, 'About');
+  await expect(headline).toHaveValue('Newer work');
+});
+
+test('"Try again" on the error page loads the page again', async ({ page, request }) => {
+  const database = (broken: boolean) =>
+    request.post('http://localhost:3101/test/database', { data: { broken } });
+  await openDashboard(page);
+  await database(true);
+  try {
+    await page.goto('/dashboard/preview');
+    await expect(page.getByRole('heading', { name: 'Something went wrong' })).toBeVisible();
+  } finally {
+    await database(false);
+  }
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect(page.getByText('Preview of your saved portfolio')).toBeVisible();
 });

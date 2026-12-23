@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { errorResponse, readBody, requireUser } from '@/lib/authApi';
+import { VERSION_HEADER } from '@/lib/constants';
 import { referencedFiles, starterContent } from '@/lib/content/defaults';
 import { CATEGORY_IDS, describeIssues, parseContent } from '@/lib/content/schema';
 import { HttpError, NO_STORE, isSameOrigin, jsonError, readJson, tooManyRequests } from '@/lib/http';
@@ -10,7 +11,6 @@ import { deleteFiles, pruneUnusedFiles } from '@/lib/storage';
 import { normalizeUsername, usernameProblem } from '@/lib/username';
 
 const MAX_BODY_BYTES = 1024 * 1024;
-const VERSION_HEADER = 'x-portfolio-version';
 
 /** Creates the signed-in user's portfolio with the username, name and category they chose. */
 export async function POST(request: NextRequest) {

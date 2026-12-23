@@ -18,7 +18,7 @@ export default async function OpengraphImage({ params }: { params: Promise<{ use
   const { label, title, headline } = portfolio
     ? publicIdentity(portfolio.content, username)
     : { label: 'Portfolio', title: '', headline: '' };
-  const { page, swatch } = THEMES[portfolio?.content.theme ?? 'sunset'];
+  const { page, swatch, light } = THEMES[portfolio?.content.theme ?? 'sunset'];
 
   return new ImageResponse(
     <div
@@ -30,7 +30,7 @@ export default async function OpengraphImage({ params }: { params: Promise<{ use
         justifyContent: 'center',
         padding: '80px',
         background: `linear-gradient(135deg, ${page[0]} 0%, ${page[1]} 70%, ${page[2]} 100%)`,
-        color: '#f1f5f9',
+        color: light ? '#101d42' : '#f1f5f9',
         fontFamily: 'sans-serif',
       }}
     >
@@ -43,6 +43,7 @@ export default async function OpengraphImage({ params }: { params: Promise<{ use
           height: 120,
           borderRadius: 28,
           background: `linear-gradient(135deg, ${swatch[0]}, ${swatch[1]})`,
+          color: '#fff',
           fontSize: 52,
           fontWeight: 700,
           marginBottom: 48,
@@ -52,7 +53,9 @@ export default async function OpengraphImage({ params }: { params: Promise<{ use
       </div>
       <div style={{ fontSize: 72, fontWeight: 800, letterSpacing: '-0.02em' }}>{label}</div>
       {title && <div style={{ fontSize: 36, color: swatch[2], marginTop: 20 }}>{title}</div>}
-      {headline && <div style={{ fontSize: 28, color: '#a8a29e', marginTop: 28 }}>{headline}</div>}
+      {headline && (
+        <div style={{ fontSize: 28, color: light ? '#475569' : '#a8a29e', marginTop: 28 }}>{headline}</div>
+      )}
     </div>,
     size,
   );

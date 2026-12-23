@@ -24,7 +24,7 @@ export const outlineButton =
   'rounded-full border border-amber-500/50 px-4 py-1.5 text-sm font-medium text-amber-300 transition hover:border-amber-400 hover:text-white';
 
 export const gradientButton =
-  'btn-shine btn-gradient rounded-full px-4 py-1.5 text-sm font-medium text-white transition hover:brightness-110';
+  'btn-shine btn-gradient rounded-full px-4 py-1.5 text-sm font-medium text-pure transition hover:brightness-110';
 
 export const tag =
   'rounded-full border border-slate-700 bg-slate-800/80 px-3 py-1.5 text-xs text-slate-300 transition-colors group-hover:border-amber-500/40 group-hover:text-amber-300';

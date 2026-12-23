@@ -10,10 +10,12 @@ import { normalizeUsername } from '@/lib/username';
 
 export const metadata: Metadata = { title: 'Dashboard', robots: { index: false } };
 
-export default async function DashboardPage() {
+export default async function DashboardPage({ searchParams }: PageProps<'/dashboard'>) {
   // The proxy already redirects signed-out visitors; this is the authoritative check.
   const user = await getCurrentUser();
   if (!user) redirect('/login');
+
+  const { tab } = await searchParams;
 
   let portfolio: Portfolio | null;
   try {
@@ -44,9 +46,11 @@ export default async function DashboardPage() {
     <AdminDashboard
       initialContent={portfolio.content}
       uploadsEnabled={Boolean(getSupabase())}
-      username={portfolio.username}
+      email={user.email ?? ''}
+      initialUsername={portfolio.username}
       initialPublished={portfolio.published}
       initialVersion={portfolio.updatedAt}
+      initialTab={tab === 'settings' ? 'settings' : undefined}
     />
   );
 }

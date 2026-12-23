@@ -32,14 +32,17 @@ export default async function PublishedProfiles({ searchParams }: Props) {
   const result = await listPublishedPortfolios({ category, limit: PER_PAGE, offset: (page - 1) * PER_PAGE });
 
   return (
-    <section aria-labelledby="profiles-heading" className="container-p pb-20 pt-10 md:pb-28 md:pt-14">
-      <div className="mb-8 flex flex-wrap items-center gap-x-6 gap-y-4 md:mb-10">
-        <h1
-          id="profiles-heading"
-          className={`${display.className} text-3xl font-bold tracking-tight text-white md:text-4xl`}
-        >
-          Published profiles
-        </h1>
+    <section aria-labelledby="profiles-heading" className="container-p w-full pb-16 pt-5 sm:pt-8">
+      <div className="gloss profiles-banner mb-6 flex flex-wrap items-center justify-between gap-x-8 gap-y-5 rounded-3xl px-5 py-7 text-pure sm:mb-8 sm:px-10 sm:py-10">
+        <div>
+          <h1
+            id="profiles-heading"
+            className={`${display.className} text-3xl font-bold leading-tight tracking-tight sm:text-5xl`}
+          >
+            Published profiles
+          </h1>
+          <p className="mt-2 text-pure/90 sm:text-lg">Find people by profession and see their work.</p>
+        </div>
         <CategoryFilter category={category} />
       </div>
 

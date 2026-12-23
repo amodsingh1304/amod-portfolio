@@ -84,6 +84,7 @@ export default function SectionEditor({
             )}
             <FileField
               label={`${field.label} (PDF, up to ${formatBytes(UPLOAD_RULES.project.maxBytes)})`}
+              action="Upload PDF"
               accept={UPLOAD_RULES.project.accept}
               disabled={!uploadsEnabled}
               hint={uploadsEnabled ? undefined : 'Uploads need Supabase to be configured.'}
@@ -112,14 +113,16 @@ export default function SectionEditor({
 
   return (
     <div className="space-y-6">
-      <SectionTitle>{sectionTitle(section)}</SectionTitle>
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+        <SectionTitle>{sectionTitle(section)}</SectionTitle>
+        <Toggle
+          label="Show this section"
+          checked={section.visible}
+          onChange={(visible) => patch({ visible })}
+        />
+      </div>
       <Panel>
-        <div className="space-y-4">
-          <Toggle
-            label="Show this section"
-            checked={section.visible}
-            onChange={(visible) => patch({ visible })}
-          />
+        <div>
           <div className="grid gap-4 sm:grid-cols-2">
             <TextField
               label="Section heading"

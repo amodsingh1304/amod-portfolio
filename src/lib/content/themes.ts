@@ -1,13 +1,18 @@
 // Colour themes for portfolios. Imported by tailwind.config.ts too, so: plain data, no `@/` imports.
 
-export const THEME_IDS = ['sunset', 'ocean', 'forest', 'twilight', 'graphite'] as const;
+export const THEME_IDS = ['sunset', 'ocean', 'forest', 'twilight', 'graphite', 'daylight'] as const;
 export type Theme = (typeof THEME_IDS)[number];
+
+/** The site's own look: the home page, accounts and the dashboard. */
+export const SITE_THEME: Theme = 'daylight';
 
 /** The four Tailwind colours the portfolio pages are written with; a theme swaps each for another. */
 export const ACCENT_NAMES = ['amber', 'orange', 'rose', 'violet'] as const;
 
 type ThemeSpec = {
   label: string;
+  /** Dark text on a light page. Every colour scale is turned around to suit. */
+  light?: true;
   /** Tailwind colour names, in the order of ACCENT_NAMES. */
   accents: readonly [string, string, string, string];
   /** Header and menus, cards, cards under the pointer, inputs. */
@@ -59,5 +64,14 @@ export const THEMES: Record<Theme, ThemeSpec> = {
     surface: ['#1a1a1c', '#252528', '#121214'],
     page: ['#09090a', '#1b1b1e', '#0e0e0f'],
     swatch: ['#71717a', '#78716c', '#a1a1aa'],
+  },
+  daylight: {
+    label: 'Daylight',
+    light: true,
+    accents: ['blue', 'blue', 'indigo', 'cyan'],
+    canvas: '#ffffff',
+    surface: ['#ffffff', '#eef3ff', '#ffffff'],
+    page: ['#f5f8ff', '#e8eefe', '#f7f9ff'],
+    swatch: ['#2546c8', '#2563eb', '#1d4ed8'],
   },
 };

@@ -2,14 +2,24 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import AboutEditor from '@/components/admin/AboutEditor';
 import ContactEditor from '@/components/admin/ContactEditor';
 import DesignEditor from '@/components/admin/DesignEditor';
 import NextSteps from '@/components/admin/NextSteps';
 import ResumeEditor from '@/components/admin/ResumeEditor';
+import SettingsPanel from '@/components/admin/SettingsPanel';
 import SectionEditor from '@/components/admin/SectionEditor';
 import SectionsManager from '@/components/admin/SectionsManager';
+import TabIcon, { type TabIconName } from '@/components/admin/TabIcon';
 import {
   UnauthorizedError,
   logoutRequest,
@@ -17,55 +27,74 @@ import {
   saveContentRequest,
   uploadRequest,
 } from '@/components/admin/api';
-import { clearDraft, readDraft, writeDraft, type Draft } from '@/components/admin/drafts';
+import { clearDraft, moveDraft, readDraft, writeDraft, type Draft } from '@/components/admin/drafts';
 import { useOrigin } from '@/components/admin/useOrigin';
 import type { ContentUpdater, EditorProps } from '@/components/admin/types';
+import Logo from '@/components/site/Logo';
+import { SideNav, SideNavMenu } from '@/components/site/SideNav';
 import type { DocumentRef, PortfolioContent } from '@/lib/content/schema';
 import { sectionTitle, sectionsInUse } from '@/lib/content/sections';
 import { publishProblem } from '@/lib/content/view';
+import { display } from '@/lib/fonts';
 import type { UploadKind } from '@/lib/uploads';
 
-type Tab = { id: string; label: string; render: (props: EditorProps) => ReactNode };
+type Tab = { id: string; label: string; icon: TabIconName; render: (props: EditorProps) => ReactNode };
 
 /** Fixed tabs around one tab per section, in the order visitors see them. */
-function tabsFor(content: PortfolioContent): Tab[] {
+function tabsFor(content: PortfolioContent, settings: ReactNode): Tab[] {
   return [
-    { id: 'sections', label: 'Sections', render: (props) => <SectionsManager {...props} /> },
-    { id: 'design', label: 'Design', render: (props) => <DesignEditor {...props} /> },
-    { id: 'about', label: 'About', render: (props) => <AboutEditor {...props} /> },
+    {
+      id: 'sections',
+      label: 'Sections',
+      icon: 'sections',
+      render: (props) => <SectionsManager {...props} />,
+    },
+    { id: 'design', label: 'Design', icon: 'design', render: (props) => <DesignEditor {...props} /> },
+    { id: 'about', label: 'About', icon: 'about', render: (props) => <AboutEditor {...props} /> },
     ...sectionsInUse(content).map((section) => ({
       id: `section-${section.id}`,
       label: sectionTitle(section),
+      icon: section.kind,
       render: (props: EditorProps) => <SectionEditor key={section.id} {...props} section={section} />,
     })),
-    { id: 'resume', label: 'Resume', render: (props) => <ResumeEditor {...props} /> },
-    { id: 'contact', label: 'Contact', render: (props) => <ContactEditor {...props} /> },
+    { id: 'resume', label: 'Resume', icon: 'resume', render: (props) => <ResumeEditor {...props} /> },
+    { id: 'contact', label: 'Contact', icon: 'contact', render: (props) => <ContactEditor {...props} /> },
+    { id: 'settings', label: 'Settings', icon: 'settings', render: () => settings },
   ];
 }
+
+const barLink =
+  'whitespace-nowrap rounded-full px-2 py-1.5 text-sm font-medium text-pure/90 outline-pure transition-colors hover:bg-pure/15 hover:text-pure sm:px-3';
 
 type Notice = { kind: 'success' | 'error' | 'info'; text: string; logIn?: boolean };
 
 type Props = {
   initialContent: PortfolioContent;
   uploadsEnabled: boolean;
-  /** The portfolio's address: /username. */
-  username: string;
+  /** The address the owner logs in with. */
+  email: string;
+  /** The portfolio's address when the page loaded: /username. */
+  initialUsername: string;
   initialPublished: boolean;
   /** The portfolio's version (its last change time) when the page loaded. */
   initialVersion: string;
+  initialTab?: string;
 };
 
 export default function AdminDashboard({
   initialContent,
   uploadsEnabled,
-  username,
+  email,
+  initialUsername,
   initialPublished,
   initialVersion,
+  initialTab = 'about',
 }: Props) {
   const router = useRouter();
   const [content, setContent] = useState(initialContent);
   const [savedContent, setSavedContent] = useState(initialContent);
-  const [activeTab, setActiveTab] = useState('about');
+  const [activeTab, setActiveTab] = useState(initialTab);
+  const [username, setUsername] = useState(initialUsername);
   const [saving, setSaving] = useState(false);
   const [published, setPublished] = useState(initialPublished);
   // Sent with every save; the server refuses a save made on top of an older version.
@@ -109,10 +138,10 @@ export default function AdminDashboard({
 
   // Keep a safety copy of unsaved edits, shortly after the typing stops.
   useEffect(() => {
-    if (!unsaved) return;
+    if (content === savedContent) return;
     const timer = setTimeout(() => writeDraft(username, content, version.current), 600);
     return () => clearTimeout(timer);
-  }, [unsaved, content, username]);
+  }, [content, savedContent, username]);
 
   function restoreDraft() {
     if (draft) setContent(draft.content);
@@ -168,7 +197,8 @@ export default function AdminDashboard({
     try {
       const saved = await saveContentRequest(content, version.current);
       version.current = saved.version;
-      setContent(saved.content);
+      // Keep anything typed while the save was on its way; it stays unsaved until the next one.
+      setContent((latest) => (latest === content ? saved.content : latest));
       setSavedContent(saved.content);
       clearDraft(username);
       setDraft(null);
@@ -194,7 +224,7 @@ export default function AdminDashboard({
     setPublishing(true);
     setNotice(null);
     try {
-      version.current = await publishRequest(next);
+      version.current = await publishRequest(next, version.current);
       setPublished(next);
       setNotice({
         kind: 'success',
@@ -215,17 +245,45 @@ export default function AdminDashboard({
     router.refresh();
   }
 
-  const tabs = tabsFor(content);
+  function onUsernameChange(next: string, nextVersion: string) {
+    moveDraft(username, next, version.current, nextVersion);
+    // Changing the address counts as a change to the portfolio, so the next save starts from it.
+    version.current = nextVersion;
+    setUsername(next);
+  }
+
+  const tabs = tabsFor(
+    content,
+    <SettingsPanel
+      email={email}
+      username={username}
+      getVersion={() => version.current}
+      onUsernameChange={onUsernameChange}
+    />,
+  );
   // A section's tab disappears with the section, for example after a save from another editor.
   const current = tabs.find((tab) => tab.id === activeTab) ?? tabs[0];
 
+  /** Opens a tab at its top, also when the last one was scrolled far down. */
+  function showTab(id: string) {
+    setActiveTab(id);
+    // In the sideways row, a tab at the edge moves fully into view.
+    tabRefs.current[id]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    const top = tabsRef.current?.getBoundingClientRect().top ?? 0;
+    if (top < headerHeight) tabsRef.current?.scrollIntoView({ block: 'start', behavior: 'instant' });
+  }
+
   // Arrow keys move between tabs, as the WAI-ARIA tabs pattern expects.
   function onTabKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
-    const offset = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
+    const offset = ['ArrowRight', 'ArrowDown'].includes(event.key)
+      ? 1
+      : ['ArrowLeft', 'ArrowUp'].includes(event.key)
+        ? -1
+        : 0;
     if (!offset) return;
     event.preventDefault();
     const next = tabs[(index + offset + tabs.length) % tabs.length].id;
-    setActiveTab(next);
+    showTab(next);
     tabRefs.current[next]?.focus();
   }
 
@@ -238,59 +296,69 @@ export default function AdminDashboard({
   const editorProps: EditorProps = { content, update, upload, uploadsEnabled };
 
   return (
-    <div className="min-h-screen">
-      <header
-        ref={headerRef}
-        className="sticky top-0 z-20 border-b border-white/10 bg-canvas/90 backdrop-blur-sm"
-      >
-        <div className="container-p flex flex-wrap items-center justify-between gap-4 py-4">
-          <div className="flex items-center gap-4">
-            <h1 className="text-gradient-primary text-2xl font-bold">Dashboard</h1>
+    <div className="min-h-screen md:pl-24">
+      <header ref={headerRef} className="gloss-bar sticky top-0 z-20 text-pure md:-ml-24">
+        <div className="mx-auto flex max-w-[96rem] flex-wrap items-center justify-between gap-x-6 gap-y-3 px-4 py-3 sm:px-6">
+          <div className="flex w-full items-center gap-2 sm:w-auto sm:gap-4">
+            <SideNavMenu current="dashboard" signedIn onLeave={confirmLeave} />
+            <Link
+              href="/"
+              onClick={confirmLeave}
+              aria-label="Home page"
+              className="shrink-0 rounded-lg outline-pure transition-opacity hover:opacity-80"
+            >
+              <Logo className="h-8 w-8" />
+            </Link>
+            <h1
+              className={`${display.className} mr-auto text-xl font-bold tracking-tight min-[360px]:text-2xl sm:mr-2`}
+            >
+              Dashboard
+            </h1>
             <a
               href={published ? `/${username}` : '/dashboard/preview'}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-sm text-slate-400 hover:text-amber-300"
+              className={barLink}
             >
-              {published ? 'View portfolio ↗' : 'Preview ↗'}
+              {published ? 'View' : 'Preview'}
+              {published && <span className="max-lg:sr-only"> portfolio</span>} ↗
             </a>
-            <Link
-              href="/dashboard/account"
-              onClick={confirmLeave}
-              className="text-sm text-slate-400 hover:text-amber-300"
-            >
-              Account
-            </Link>
           </div>
-          <div className="flex items-center gap-3">
-            {unsaved && <span className="text-sm text-amber-300">Unsaved changes</span>}
+          <div className="flex w-full items-center gap-2 whitespace-nowrap text-sm sm:ml-auto sm:w-auto lg:gap-3 lg:text-base">
+            {unsaved && (
+              <span className="hidden items-center gap-2 text-sm lg:flex">
+                <span aria-hidden="true" className="h-2 w-2 rounded-full bg-yellow-300" />
+                Unsaved changes
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={logout}
+              className="order-3 rounded-full px-3 py-2 font-medium outline-pure transition-colors hover:bg-pure/15 sm:order-none lg:px-4"
+            >
+              Log out
+            </button>
             <button
               type="button"
               onClick={togglePublished}
-              disabled={publishing}
+              disabled={publishing || saving}
               aria-pressed={published}
-              className="rounded-lg border border-white/20 px-4 py-2 font-medium text-slate-200 transition hover:bg-white/5 disabled:opacity-50"
+              className="rounded-full border border-pure/50 px-4 py-2 font-medium outline-pure transition-colors hover:border-pure hover:bg-pure/10 disabled:opacity-60 lg:px-5"
             >
               {publishing ? 'Updating…' : published ? 'Unpublish' : 'Publish'}
             </button>
             <button
               type="button"
               onClick={save}
-              disabled={saving || !unsaved}
-              className="btn-gradient rounded-lg px-4 py-2 font-medium text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50"
+              disabled={saving || publishing || !unsaved}
+              className="flex-1 rounded-full bg-pure px-4 py-2 font-semibold text-amber-500 outline-pure transition hover:shadow-lg disabled:cursor-not-allowed disabled:bg-pure/20 disabled:text-pure disabled:shadow-none sm:flex-none lg:px-6"
             >
               {saving ? 'Saving…' : 'Save changes'}
-            </button>
-            <button
-              type="button"
-              onClick={logout}
-              className="rounded-lg border border-red-500/50 px-4 py-2 font-medium text-red-300 transition hover:bg-red-500/10"
-            >
-              Log out
             </button>
           </div>
         </div>
       </header>
+      <SideNav current="dashboard" signedIn onLeave={confirmLeave} top={headerHeight} />
 
       <div
         role="status"
@@ -318,9 +386,9 @@ export default function AdminDashboard({
         )}
       </div>
 
-      <main className="container-p py-8">
+      <main className="mx-auto max-w-[96rem] px-4 py-6 sm:px-6 lg:py-8">
         {draft && (
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-500/40 bg-sky-950/40 px-5 py-4">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-sky-500/40 bg-sky-950/40 px-5 py-4">
             <p className="text-sky-100">
               You have changes from {new Date(draft.savedAt).toLocaleString()} that were not saved.
               {draft.version !== initialVersion &&
@@ -330,14 +398,14 @@ export default function AdminDashboard({
               <button
                 type="button"
                 onClick={restoreDraft}
-                className="rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-sky-400"
+                className="rounded-full bg-sky-500 px-4 py-2 text-sm font-semibold text-pure transition hover:bg-sky-400"
               >
                 Restore them
               </button>
               <button
                 type="button"
                 onClick={discardDraft}
-                className="rounded-lg border border-sky-400/50 px-4 py-2 text-sm font-medium text-sky-100 transition hover:bg-sky-500/10"
+                className="rounded-full border border-sky-400/50 px-4 py-2 text-sm font-medium text-sky-100 transition hover:bg-sky-500/10"
               >
                 Discard
               </button>
@@ -345,7 +413,7 @@ export default function AdminDashboard({
           </div>
         )}
         {!published && (
-          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-950/30 px-5 py-4">
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-500/40 bg-amber-950/30 px-5 py-4">
             <p className="text-amber-100">
               Your portfolio is private. Fill it in, save, then publish it to share{' '}
               <span className="font-medium">/{username}</span>. Published portfolios are also listed on the
@@ -354,8 +422,8 @@ export default function AdminDashboard({
             <button
               type="button"
               onClick={togglePublished}
-              disabled={publishing}
-              className="rounded-lg border border-amber-400/60 px-4 py-2 text-sm font-medium text-amber-200 transition hover:bg-amber-500/10 disabled:opacity-50"
+              disabled={publishing || saving}
+              className="rounded-full border border-amber-400/60 px-4 py-2 text-sm font-medium text-amber-200 transition hover:bg-amber-500/10 disabled:opacity-50"
             >
               Publish now
             </button>
@@ -365,45 +433,51 @@ export default function AdminDashboard({
         <NextSteps content={content} onOpen={openTab} />
         <div
           ref={tabsRef}
-          role="tablist"
-          aria-label="Content sections"
-          style={{ top: headerHeight, scrollMarginTop: headerHeight }}
-          className="sticky z-10 mb-8 flex gap-2 overflow-x-auto rounded-xl md:flex-wrap border border-white/10 bg-surface/95 p-2 shadow-lg backdrop-blur-sm"
+          style={{ scrollMarginTop: headerHeight, '--bar': `${headerHeight}px` } as CSSProperties}
+          className="lg:grid lg:grid-cols-[14rem_minmax(0,1fr)] lg:items-start lg:gap-8"
         >
-          {tabs.map((tab, index) => {
-            const selected = tab === current;
-            return (
-              <button
-                key={tab.id}
-                ref={(element) => {
-                  tabRefs.current[tab.id] = element;
-                }}
-                type="button"
-                role="tab"
-                id={`tab-${tab.id}`}
-                aria-selected={selected}
-                aria-controls={`panel-${tab.id}`}
-                tabIndex={selected ? 0 : -1}
-                onClick={() => setActiveTab(tab.id)}
-                onKeyDown={(event) => onTabKeyDown(event, index)}
-                className={`max-w-[14rem] shrink-0 truncate rounded-lg px-4 py-2 font-medium transition ${
-                  selected ? 'btn-gradient text-white shadow-lg' : 'text-slate-300 hover:bg-white/5'
-                }`}
-              >
-                {tab.label}
-              </button>
-            );
-          })}
-        </div>
+          {/* A row that slides sideways on phones and tablets, a menu down the side on computers. */}
+          <div
+            role="tablist"
+            aria-label="Content sections"
+            className="thin-scrollbar sticky top-[calc(var(--bar)+0.5rem)] z-10 mb-6 flex gap-1.5 overflow-x-auto rounded-2xl border border-white/10 bg-surface/95 p-2 shadow-lg shadow-shade/20 backdrop-blur-sm lg:top-[calc(var(--bar)+1.5rem)] lg:mb-0 lg:max-h-[calc(100dvh-var(--bar)-3rem)] lg:flex-col lg:overflow-y-auto lg:p-3"
+          >
+            {tabs.map((tab, index) => {
+              const selected = tab === current;
+              return (
+                <button
+                  key={tab.id}
+                  ref={(element) => {
+                    tabRefs.current[tab.id] = element;
+                  }}
+                  type="button"
+                  role="tab"
+                  id={`tab-${tab.id}`}
+                  aria-selected={selected}
+                  aria-controls={`panel-${tab.id}`}
+                  tabIndex={selected ? 0 : -1}
+                  onClick={() => showTab(tab.id)}
+                  onKeyDown={(event) => onTabKeyDown(event, index)}
+                  className={`flex max-w-[14rem] shrink-0 items-center gap-3 rounded-xl px-4 py-2.5 text-left font-medium transition-colors ${
+                    selected ? 'gloss text-pure' : 'text-slate-300 hover:bg-amber-500/10 hover:text-amber-300'
+                  }`}
+                >
+                  <TabIcon name={tab.icon} className="hidden h-5 w-5 shrink-0 sm:block" />
+                  <span className="truncate">{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
 
-        <section
-          role="tabpanel"
-          id={`panel-${current.id}`}
-          aria-labelledby={`tab-${current.id}`}
-          className="rounded-2xl border border-white/10 bg-canvas/60 p-6"
-        >
-          {current.render(editorProps)}
-        </section>
+          <section
+            role="tabpanel"
+            id={`panel-${current.id}`}
+            aria-labelledby={`tab-${current.id}`}
+            className="min-w-0"
+          >
+            {current.render(editorProps)}
+          </section>
+        </div>
       </main>
     </div>
   );
@@ -426,14 +500,17 @@ function ShareLink({ username }: { username: string }) {
   }
 
   return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-500/30 bg-emerald-950/20 px-5 py-3">
-      <p className="min-w-0 text-sm text-emerald-100">
-        Live at{' '}
+    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-surface px-5 py-3 shadow-md shadow-shade/15">
+      <p className="min-w-0 text-sm text-slate-300">
+        <span className="mr-3 inline-flex items-center gap-2 rounded-full bg-emerald-500/15 px-3 py-1 font-semibold text-emerald-300">
+          <span aria-hidden="true" className="h-2 w-2 rounded-full bg-emerald-500" />
+          Live
+        </span>
         <a
           href={`/${username}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="break-all font-medium underline"
+          className="break-all font-medium text-amber-300 hover:underline"
         >
           {url}
         </a>
@@ -441,7 +518,7 @@ function ShareLink({ username }: { username: string }) {
       <button
         type="button"
         onClick={copy}
-        className="rounded-lg border border-emerald-400/50 px-3 py-1.5 text-sm font-medium text-emerald-200 transition hover:bg-emerald-500/10"
+        className="rounded-full border border-amber-500/40 px-4 py-1.5 text-sm font-medium text-amber-300 transition-colors hover:bg-amber-500/10"
       >
         {copied ? 'Copied ✓' : 'Copy link'}
       </button>

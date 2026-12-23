@@ -16,7 +16,7 @@ export default async function PreviewPage() {
 
   return (
     <>
-      <p className="sticky top-0 z-50 bg-amber-500 px-4 py-2 text-center text-sm font-medium text-black">
+      <p className="sticky top-0 z-50 bg-amber-500 px-4 py-2 text-center text-sm font-medium text-on-accent">
         Preview of your saved portfolio{portfolio.published ? '' : ' (not published yet)'} ·{' '}
         <Link href="/dashboard" className="underline">
           Back to dashboard

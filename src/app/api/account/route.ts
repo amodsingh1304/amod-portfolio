@@ -33,12 +33,13 @@ export async function DELETE(request: NextRequest) {
     if (check.error) return jsonError('Your password is incorrect', 400);
 
     const portfolio = await getOwnPortfolio(user.id);
-    await deleteUserFiles(user.id);
     const { error } = await admin.auth.admin.deleteUser(user.id);
     if (error) {
       console.error('Deleting account failed:', error.message);
       return jsonError('Could not delete the account. Please try again.', 500);
     }
+    // Only once the account is really gone: a failed deletion must not cost anyone their files.
+    await deleteUserFiles(user.id).catch((cause) => console.error('Deleting files failed:', cause));
     await supabase.auth.signOut({ scope: 'local' });
     if (portfolio) revalidatePortfolios(portfolio.username);
     return NextResponse.json({ success: true }, { headers: NO_STORE });

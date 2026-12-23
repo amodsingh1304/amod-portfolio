@@ -109,7 +109,7 @@ export default function AboutSection({ hero, label, about, settings, resume, fea
                   {featured && (
                     <a
                       href={`#${featured.id}`}
-                      className="btn-shine btn-gradient inline-flex items-center rounded-lg px-6 py-3 font-medium text-white transition hover:brightness-110"
+                      className="btn-shine btn-gradient inline-flex items-center rounded-lg px-6 py-3 font-medium text-pure transition hover:brightness-110"
                     >
                       View {featured.title.toLowerCase()}
                     </a>

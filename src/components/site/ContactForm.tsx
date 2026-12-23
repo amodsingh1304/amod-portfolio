@@ -115,7 +115,7 @@ export default function ContactForm({ email, username }: { email: string | null;
       <button
         type="submit"
         disabled={status.state === 'sending'}
-        className="w-full rounded-lg bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-8 py-3 font-semibold text-white transition-all duration-300 hover:shadow-glow-button disabled:opacity-60 sm:w-auto"
+        className="w-full rounded-lg bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-8 py-3 font-semibold text-pure transition-all duration-300 hover:shadow-glow-button disabled:opacity-60 sm:w-auto"
       >
         {status.state === 'sending' ? 'Sending...' : 'Send Message'}
       </button>

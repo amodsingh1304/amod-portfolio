@@ -33,6 +33,10 @@ test.describe('public pages', () => {
     const profile = page.getByRole('link', { name: /@test-person/ });
     const filter = page.getByLabel('Category');
     await expect(profile).toBeVisible();
+    // Each card has its owner's colours.
+    await expect(
+      page.getByRole('link', { name: /@hidden-name/ }).locator('[data-theme="forest"]'),
+    ).toBeVisible();
 
     await filter.selectOption('Doctor');
     await expect(page.getByText('No profiles in Doctor yet.')).toBeVisible();
@@ -40,8 +44,10 @@ test.describe('public pages', () => {
 
     await filter.selectOption('Engineer');
     await expect(page).toHaveURL(/\/portfolios\?category=engineer$/);
-    await profile.click();
-    await expect(page).toHaveURL(/\/test-person$/);
+    // The portfolio opens in a new tab, and the list stays where it was.
+    const [opened] = await Promise.all([page.waitForEvent('popup'), profile.click()]);
+    await expect(opened).toHaveURL(/\/test-person$/);
+    await expect(page).toHaveURL(/\/portfolios\?category=engineer$/);
   });
 
   test('on a phone, the side menu opens, closes and moves between pages', async ({ page }) => {
@@ -63,7 +69,7 @@ test.describe('public pages', () => {
     const response = await page.goto('/hidden-name');
     expect(await response?.text()).not.toContain('Secret');
     await expect(page).toHaveTitle('hidden-name');
-    await expect(page.locator('[data-theme="forest"]')).toHaveCSS('background-image', /linear-gradient/);
+    await expect(page.locator('body')).toHaveCSS('background-image', /rgb\(14, 38, 29\)/);
   });
 
   test('pages load without script errors', async ({ page }) => {

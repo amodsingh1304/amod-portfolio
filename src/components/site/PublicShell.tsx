@@ -1,13 +1,14 @@
 import type { ReactNode } from 'react';
 import PublicHeader from '@/components/site/PublicHeader';
-import { SideNav, type PublicPage } from '@/components/site/SideNav';
+import { hasSessionCookie } from '@/lib/supabase/auth';
+import { SideNav, type SitePage } from '@/components/site/SideNav';
 
 /** What the site's own pages share: the top bar, the side bar and the footer. */
-export default function PublicShell({ current, children }: { current: PublicPage; children: ReactNode }) {
+export default async function PublicShell({ current, children }: { current: SitePage; children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">
       <PublicHeader current={current} />
-      <SideNav current={current} />
+      <SideNav current={current} signedIn={await hasSessionCookie()} />
       <div className="flex flex-1 flex-col md:pl-24">
         {children}
         <footer className="border-t border-white/10">

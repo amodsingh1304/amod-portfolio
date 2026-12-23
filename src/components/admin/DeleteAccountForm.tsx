@@ -23,7 +23,7 @@ export default function DeleteAccountForm() {
     }
     setError('');
     setBusy(true);
-    const result = await postJson('/api/account', { password }, 'DELETE');
+    const result = await postJson('/api/account', { password }, { method: 'DELETE' });
     setBusy(false);
     if (result.status === 401) return router.replace('/login');
     if (!result.ok) return setError(result.error);

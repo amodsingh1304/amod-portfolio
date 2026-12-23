@@ -8,7 +8,17 @@ import UsernameInput from '@/components/admin/UsernameInput';
 import { normalizeUsername, usernameProblem } from '@/lib/username';
 
 /** Moves the portfolio to a new address, after a warning that the old one stops working. */
-export default function ChangeUsernameForm({ current }: { current: string }) {
+export default function ChangeUsernameForm({
+  current,
+  getVersion,
+  onChanged,
+}: {
+  current: string;
+  /** The portfolio version being edited, when an editor is open. */
+  getVersion?: () => string;
+  /** Told the new username, and the version the portfolio now has. */
+  onChanged?: (username: string, version: string) => void;
+}) {
   const router = useRouter();
   const [username, setUsername] = useState(current);
   const [saved, setSaved] = useState(current);
@@ -26,12 +36,13 @@ export default function ChangeUsernameForm({ current }: { current: string }) {
 
     setError('');
     setBusy(true);
-    const result = await postJson('/api/portfolio/username', { username });
+    const result = await postJson('/api/portfolio/username', { username }, { version: getVersion?.() });
     setBusy(false);
     if (result.status === 401) return router.replace('/login');
     if (!result.ok) return setError(result.error);
     setSaved(String(result.data.username));
     setDone(true);
+    onChanged?.(String(result.data.username), String(result.data.version));
     router.refresh();
   }
 

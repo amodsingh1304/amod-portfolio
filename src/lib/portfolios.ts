@@ -2,6 +2,7 @@ import 'server-only';
 import { cache } from 'react';
 import { toContent } from '@/lib/content/defaults';
 import { DEFAULT_CATEGORY, parseContent, type Category, type PortfolioContent } from '@/lib/content/schema';
+import type { Theme } from '@/lib/content/themes';
 import { publishProblem } from '@/lib/content/view';
 import { getSupabase } from '@/lib/supabase/admin';
 import { isUsername } from '@/lib/username';
@@ -134,38 +135,52 @@ export async function createPortfolio(
 }
 
 /**
- * Saves the owner's content and returns what was there before (to clean up replaced files).
- * `baseVersion` is the `updatedAt` the editor started from: if the portfolio has changed since,
- * nothing is saved, so one tab can never silently overwrite another's work.
+ * The owner's portfolio, about to be changed. `baseVersion` is the `updatedAt` the editor started
+ * from: if the portfolio has changed since, nothing may be written, so one tab can never silently
+ * overwrite another's work. Null when there is no editor open, as on the account page.
  */
-export async function savePortfolioContent(
-  userId: string,
-  content: PortfolioContent,
-  baseVersion: string | null,
-): Promise<{ previous: PortfolioContent; username: string; version: string }> {
+async function ownPortfolioAt(userId: string, baseVersion: string | null): Promise<Portfolio> {
   const current = await getOwnPortfolio(userId);
   if (!current) throw new PortfolioStoreError('Create your portfolio first.');
   if (baseVersion !== null && !sameInstant(baseVersion, current.updatedAt)) {
     throw new PortfolioConflictError();
   }
+  return current;
+}
 
+/** Writes to the portfolio just read, unless another change got in between. Returns the new version. */
+async function updateFrom(
+  current: Portfolio,
+  action: string,
+  changes: Partial<Pick<Row, 'username' | 'data' | 'published'>>,
+): Promise<string> {
+  const { data, error } = await client()
+    .from(TABLE)
+    .update(changes)
+    .eq('user_id', current.userId)
+    .eq('updated_at', current.updatedAt)
+    .select('updated_at')
+    .maybeSingle<{ updated_at: string }>();
+  if (error?.code === '23505') throw new UsernameTakenError();
+  if (error) fail(action, error);
+  if (!data) throw new PortfolioConflictError();
+  return data.updated_at;
+}
+
+/** Saves the owner's content and returns what was there before (to clean up replaced files). */
+export async function savePortfolioContent(
+  userId: string,
+  content: PortfolioContent,
+  baseVersion: string | null,
+): Promise<{ previous: PortfolioContent; username: string; version: string }> {
+  const current = await ownPortfolioAt(userId, baseVersion);
   if (current.published && publishProblem(content)) {
     throw new PortfolioNotReadyError(
       'A published portfolio needs your name and at least one section. Unpublish it first to clear it.',
     );
   }
-
-  // Also conditional on the version just read, in case two saves arrive at the same moment.
-  const { data, error } = await client()
-    .from(TABLE)
-    .update({ data: content })
-    .eq('user_id', userId)
-    .eq('updated_at', current.updatedAt)
-    .select('updated_at')
-    .maybeSingle<{ updated_at: string }>();
-  if (error) fail('save', error);
-  if (!data) throw new PortfolioConflictError();
-  return { previous: current.content, username: current.username, version: data.updated_at };
+  const version = await updateFrom(current, 'save', { data: content });
+  return { previous: current.content, username: current.username, version };
 }
 
 /** True when two timestamps name the same moment, however they are written. */
@@ -181,44 +196,25 @@ export function sameInstant(a: string, b: string): boolean {
 export async function setPublished(
   userId: string,
   published: boolean,
+  baseVersion: string | null,
 ): Promise<{ username: string; version: string }> {
-  if (published) {
-    const current = await getOwnPortfolio(userId);
-    const problem = current && publishProblem(current.content);
-    if (problem) throw new PortfolioNotReadyError(problem);
-  }
-  const { data, error } = await client()
-    .from(TABLE)
-    .update({ published })
-    .eq('user_id', userId)
-    .select('username, updated_at')
-    .maybeSingle<{ username: string; updated_at: string }>();
-  if (error) fail('update', error);
-  if (!data) throw new PortfolioStoreError('Create your portfolio first.');
-  return { username: data.username, version: data.updated_at };
+  const current = await ownPortfolioAt(userId, baseVersion);
+  const problem = published ? publishProblem(current.content) : null;
+  if (problem) throw new PortfolioNotReadyError(problem);
+  return { username: current.username, version: await updateFrom(current, 'update', { published }) };
 }
 
 /** Moves the portfolio to a new address. The old /username stops working at once. */
 export async function changeUsername(
   userId: string,
   username: string,
+  baseVersion: string | null,
 ): Promise<{ previous: string; username: string; version: string }> {
-  const current = await getOwnPortfolio(userId);
-  if (!current) throw new PortfolioStoreError('Create your portfolio first.');
+  const current = await ownPortfolioAt(userId, baseVersion);
   if (current.username === username) {
     return { previous: username, username, version: current.updatedAt };
   }
-
-  const { data, error } = await client()
-    .from(TABLE)
-    .update({ username })
-    .eq('user_id', userId)
-    .select('updated_at')
-    .maybeSingle<{ updated_at: string }>();
-  if (error?.code === '23505') throw new UsernameTakenError();
-  if (error) fail('update', error);
-  if (!data) throw new PortfolioStoreError('Create your portfolio first.');
-  return { previous: current.username, username, version: data.updated_at };
+  return { previous: current.username, username, version: await updateFrom(current, 'update', { username }) };
 }
 
 /** What a list of portfolios shows about each one. Never contact details. */
@@ -228,14 +224,21 @@ export type PortfolioCard = {
   title: string;
   photo: string;
   category: Category;
+  theme: Theme;
 };
 
-type CardRow = { username: string; hero: unknown; settings: unknown; category: unknown };
+type CardRow = { username: string; hero: unknown; settings: unknown; category: unknown; theme?: unknown };
 
 /** The public card for a stored portfolio, leaving out what its owner has hidden. */
-export function toCard({ username, hero, settings, category }: CardRow): PortfolioCard {
-  const parsed = parseContent({ hero, settings, category: category ?? undefined });
-  if (!parsed.success) return { username, name: '', title: '', photo: '', category: 'other' };
+export function toCard({ username, hero, settings, category, theme }: CardRow): PortfolioCard {
+  const parsed = parseContent({
+    hero,
+    settings,
+    category: category ?? undefined,
+    theme: theme ?? undefined,
+  });
+  if (!parsed.success)
+    return { username, name: '', title: '', photo: '', category: 'other', theme: 'sunset' };
   const { hero: shown, settings: options, category: kind } = parsed.data;
   return {
     username,
@@ -243,6 +246,7 @@ export function toCard({ username, hero, settings, category }: CardRow): Portfol
     title: options.hero.showTitle ? shown.title : '',
     photo: options.hero.showLogo ? shown.logo : '',
     category: kind,
+    theme: parsed.data.theme,
   };
 }
 
@@ -261,7 +265,7 @@ export async function listPublishedPortfolios({
   // Only the parts a card needs, and one extra row to know whether there are more.
   let query = supabase
     .from(TABLE)
-    .select('username, hero:data->hero, settings:data->settings, category:data->category')
+    .select('username, hero:data->hero, settings:data->settings, category:data->category, theme:data->theme')
     .eq('published', true);
   if (category === DEFAULT_CATEGORY) {
     // Portfolios saved before categories existed count as the default one.

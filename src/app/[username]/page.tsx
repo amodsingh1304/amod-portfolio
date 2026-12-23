@@ -1,6 +1,7 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { notFound } from 'next/navigation';
 import PortfolioView from '@/components/site/PortfolioView';
+import { SITE_THEME, THEMES } from '@/lib/content/themes';
 import { publicIdentity, summaryOf } from '@/lib/content/view';
 import { getPublishedPortfolio } from '@/lib/portfolios';
 
@@ -28,6 +29,14 @@ export async function generateMetadata({ params }: PageProps<'/[username]'>): Pr
     openGraph: { type: 'profile', url: `/${username}`, title: pageTitle, description },
     twitter: { card: 'summary_large_image', title: pageTitle, description },
   };
+}
+
+/** The phone browser's own bars take the portfolio's colours. */
+export async function generateViewport({ params }: PageProps<'/[username]'>): Promise<Viewport> {
+  const { username } = await params;
+  const portfolio = await getPublishedPortfolio(username);
+  const { canvas, light } = THEMES[portfolio?.content.theme ?? SITE_THEME];
+  return { themeColor: canvas, colorScheme: light ? 'light' : 'dark' };
 }
 
 export default async function PortfolioPage({ params }: PageProps<'/[username]'>) {

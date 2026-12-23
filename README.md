@@ -8,7 +8,7 @@ A Next.js app where anyone can sign up, fill in their developer portfolio, and s
 - **One portfolio per account.** Pick a username, fill in about, skills, experience, projects, resume and contact details, upload a photo and PDFs, preview privately, then publish to `/username`.
 - **Fast, indexable public pages.** Each portfolio is rendered on its first visit and cached (ISR). Saving or publishing refreshes it immediately. Per-person titles, descriptions and social preview images, and published portfolios are listed in `sitemap.xml`.
 - **Contact form.** Messages go to the owner's verified sign-in email (never an address typed into the content, so the form cannot relay mail to strangers), and that address is never sent to the browser. Validation, a spam trap and rate limits.
-- **Safe editing.** Saves carry the version they started from, so a stale tab or second device cannot overwrite newer work. Usernames can be changed from Account (with a live availability check). Each user keeps at most 40 files per kind; uploads never saved into the portfolio are removed after a day.
+- **Safe editing.** Saves carry the version they started from, so a stale tab or second device cannot overwrite newer work. Usernames can be changed from the dashboard's Settings tab (with a live availability check). Each user keeps at most 40 files per kind; uploads never saved into the portfolio are removed after a day.
 - **Security.** Every change is checked against the signed-in user on the server; users' files live in their own storage folders and cleanup can never touch anyone else's. Same-origin checks, zod validation, URL sanitizing, file-type sniffing, rate limits and strict security headers (CSP, HSTS, frame denial).
 - **Account deletion.** Removes the account, the portfolio and every uploaded file.
 
@@ -16,7 +16,9 @@ A Next.js app where anyone can sign up, fill in their developer portfolio, and s
 
 Each portfolio has a `theme`, chosen in the dashboard's Design tab. Themes are described in
 `src/lib/content/themes.ts`; `tailwind.config.ts` turns them into CSS variables, so `data-theme` on an
-element recolours everything inside it. To add one, add its id to `THEME_IDS` and describe it in `THEMES`.
+element recolours everything inside it. `SITE_THEME` is the look of the site's own
+pages. Classes are written for a dark page; themes marked `light` turn every colour scale around, so use
+`text-pure` where text must stay white and `text-on-accent` on plain accent colours. To add one, add its id to `THEME_IDS` and describe it in `THEMES`.
 
 ## Tech stack
 

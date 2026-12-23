@@ -9,7 +9,7 @@ export default function NotFound() {
       <h1 className="text-2xl font-semibold text-slate-100">This page doesn&apos;t exist</h1>
       <Link
         href="/"
-        className="btn-gradient rounded-full px-6 py-2.5 font-medium text-white transition hover:brightness-110"
+        className="btn-gradient rounded-full px-6 py-2.5 font-medium text-pure transition hover:brightness-110"
       >
         Back to the home page
       </Link>

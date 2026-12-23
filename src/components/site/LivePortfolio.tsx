@@ -15,7 +15,7 @@ function subscribe(onChange: () => void) {
   return () => query.removeEventListener('change', onChange);
 }
 
-const line = 'h-2 rounded-full bg-stone-950/25';
+const line = 'h-2 rounded-full bg-pure/35';
 
 /** Stands in for what a section holds: tags, dated entries, or cards. */
 function Shape({ kind }: { kind: SectionKind }) {
@@ -23,14 +23,14 @@ function Shape({ kind }: { kind: SectionKind }) {
     return (
       <div className="flex flex-wrap gap-1.5">
         {['w-16', 'w-24', 'w-12', 'w-20'].map((width) => (
-          <span key={width} className={`h-5 rounded-full bg-stone-950/80 ${width}`} />
+          <span key={width} className={`h-5 rounded-full bg-pure/85 ${width}`} />
         ))}
       </div>
     );
   }
   if (kind === 'experience' || kind === 'education' || kind === 'details') {
     return (
-      <div className="space-y-2.5 border-l-2 border-stone-950/70 pl-3">
+      <div className="space-y-2.5 border-l-2 border-pure/70 pl-3">
         <div className={`${line} w-4/5`} />
         <div className={`${line} w-3/5`} />
       </div>
@@ -39,7 +39,7 @@ function Shape({ kind }: { kind: SectionKind }) {
   return (
     <div className="grid grid-cols-3 gap-2">
       {[0, 1, 2].map((card) => (
-        <span key={card} className="h-11 rounded-lg bg-stone-950/15 ring-1 ring-inset ring-stone-950/20" />
+        <span key={card} className="h-11 rounded-lg bg-pure/20 ring-1 ring-inset ring-pure/30" />
       ))}
     </div>
   );
@@ -49,9 +49,9 @@ function Sheet({ profession, leaving }: { profession: Profession; leaving: boole
   return (
     <div className={`live-sheet ${leaving ? 'live-sheet-leave' : ''}`}>
       <div className="flex items-center gap-4">
-        <svg viewBox="0 0 56 56" className="h-14 w-14 shrink-0 rounded-full bg-stone-950">
-          <circle cx="28" cy="22" r="9" fill="#f59e0b" />
-          <path d="M9 56a19 19 0 0 1 38 0z" fill="#f59e0b" />
+        <svg viewBox="0 0 56 56" className="h-14 w-14 shrink-0 rounded-full bg-pure">
+          <circle cx="28" cy="22" r="9" fill="#2546c8" />
+          <path d="M9 56a19 19 0 0 1 38 0z" fill="#2546c8" />
         </svg>
         <div className="min-w-0 flex-1">
           <p className={`${display.className} text-3xl font-bold leading-tight tracking-tight sm:text-4xl`}>

@@ -88,7 +88,7 @@ export function Timeline({ items, variant }: Items & { variant: 'experience' | '
           return (
             <li key={item.id} className="relative pl-14">
               <span className="absolute left-0 top-0 flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500 shadow-lg shadow-amber-500/30 ring-4 ring-canvas">
-                <Icon className="h-5 w-5 text-white" />
+                <Icon className="h-5 w-5 text-pure" />
               </span>
               <div className="mb-4 flex flex-col items-start gap-2 md:flex-row md:items-center md:justify-between">
                 <div className="min-w-0">

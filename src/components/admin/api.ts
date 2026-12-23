@@ -1,5 +1,6 @@
 import type { DocumentRef, PortfolioContent } from '@/lib/content/schema';
 import { MAX_ORIGINAL_BYTES, shrinkImage } from '@/components/admin/shrinkImage';
+import { VERSION_HEADER } from '@/lib/constants';
 import { detectFileType } from '@/lib/fileType';
 import { UPLOAD_RULES, formatBytes, type UploadKind } from '@/lib/uploads';
 
@@ -24,7 +25,7 @@ export async function saveContentRequest(
 ): Promise<{ content: PortfolioContent; version: string }> {
   const response = await fetch('/api/portfolio', {
     method: 'PUT',
-    headers: { 'Content-Type': 'application/json', 'X-Portfolio-Version': version },
+    headers: { 'Content-Type': 'application/json', [VERSION_HEADER]: version },
     body: JSON.stringify(content),
   });
   if (!response.ok) throw await errorFrom(response, 'Failed to save content');
@@ -56,12 +57,19 @@ export async function uploadRequest(kind: UploadKind, file: File): Promise<Docum
 
 export type PostResult = { ok: boolean; status: number; error: string; data: Record<string, unknown> };
 
-/** Sends JSON (POST by default) and returns the body, or the server's error message ready to show. */
-export async function postJson(url: string, body: unknown, method = 'POST'): Promise<PostResult> {
+/**
+ * Sends JSON (POST by default) and returns the body, or the server's error message ready to show.
+ * `version` is the portfolio version the page is showing, for changes to the portfolio.
+ */
+export async function postJson(
+  url: string,
+  body: unknown,
+  { method = 'POST', version }: { method?: string; version?: string } = {},
+): Promise<PostResult> {
   try {
     const response = await fetch(url, {
       method,
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...(version ? { [VERSION_HEADER]: version } : {}) },
       body: JSON.stringify(body),
     });
     const data = ((await response.json().catch(() => null)) ?? {}) as Record<string, unknown> & ErrorBody;
@@ -77,9 +85,9 @@ export async function postJson(url: string, body: unknown, method = 'POST'): Pro
   }
 }
 
-/** Shows or hides the portfolio; resolves to the new version. */
-export async function publishRequest(published: boolean): Promise<string> {
-  const result = await postJson('/api/portfolio/publish', { published });
+/** Shows or hides the portfolio as it was at `version`; resolves to the new version. */
+export async function publishRequest(published: boolean, version: string): Promise<string> {
+  const result = await postJson('/api/portfolio/publish', { published }, { version });
   if (result.status === 401) throw new UnauthorizedError('Your session has ended. Please log in again.');
   if (!result.ok) throw new Error(result.error);
   return String(result.data.version);

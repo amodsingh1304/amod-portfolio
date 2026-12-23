@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { errorResponse, readBody, requireUser } from '@/lib/authApi';
+import { VERSION_HEADER } from '@/lib/constants';
 import { NO_STORE, isSameOrigin, jsonError, tooManyRequests } from '@/lib/http';
 import { changeUsername, isUsernameTaken } from '@/lib/portfolios';
 import { clientIp, rateLimit } from '@/lib/rateLimit';
@@ -45,7 +46,7 @@ export async function POST(request: NextRequest) {
   if (problem) return jsonError(problem, 400);
 
   try {
-    const result = await changeUsername(user.id, username);
+    const result = await changeUsername(user.id, username, request.headers.get(VERSION_HEADER));
     if (result.previous !== result.username) {
       revalidatePortfolios(result.previous, result.username);
     }

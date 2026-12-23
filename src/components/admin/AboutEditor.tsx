@@ -12,6 +12,7 @@ import {
 import { MAX_ORIGINAL_BYTES } from '@/components/admin/shrinkImage';
 import { patchItem, removeItem, type EditorProps } from '@/components/admin/types';
 import type { HeroSettings, PortfolioContent, Statistic } from '@/lib/content/schema';
+import { initialsOf } from '@/lib/content/view';
 import { newId } from '@/lib/id';
 import { UPLOAD_RULES, formatBytes } from '@/lib/uploads';
 
@@ -25,6 +26,9 @@ export default function AboutEditor({ content, update, upload, uploadsEnabled }:
   const setHero = (patch: Partial<Hero>) => update((c) => ({ ...c, hero: { ...c.hero, ...patch } }));
   const setShown = (key: keyof HeroSettings) => (checked: boolean) =>
     update((c) => ({ ...c, settings: { ...c.settings, hero: { ...c.settings.hero, [key]: checked } } }));
+  const shownSwitch = (label: string, key: keyof HeroSettings) => (
+    <Toggle compact label={label} checked={settings.hero[key]} onChange={setShown(key)} />
+  );
   const setStatistics = (next: Statistic[]) =>
     update((c) => ({ ...c, about: { ...c.about, statistics: next } }));
 
@@ -35,90 +39,92 @@ export default function AboutEditor({ content, update, upload, uploadsEnabled }:
 
   return (
     <div className="space-y-6">
-      <SectionTitle>About</SectionTitle>
-      <div className="flex flex-wrap gap-6">
-        <Toggle
-          label="Show section"
-          checked={settings.showHero}
-          onChange={(checked) => update((c) => ({ ...c, settings: { ...c.settings, showHero: checked } }))}
-        />
-        <Toggle label="Show buttons" checked={settings.hero.showButtons} onChange={setShown('showButtons')} />
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+        <SectionTitle>About</SectionTitle>
+        <div className="flex flex-wrap gap-6">
+          <Toggle
+            label="Show section"
+            checked={settings.showHero}
+            onChange={(checked) => update((c) => ({ ...c, settings: { ...c.settings, showHero: checked } }))}
+          />
+          <Toggle
+            label="Show buttons"
+            checked={settings.hero.showButtons}
+            onChange={setShown('showButtons')}
+          />
+        </div>
       </div>
 
       <Panel title="Profile photo">
-        <div className="space-y-4">
-          <Toggle
-            label="Show profile photo"
-            checked={settings.hero.showLogo}
-            onChange={setShown('showLogo')}
-          />
-          {hero.logo && (
-            <div className="flex items-center gap-4">
-              <img
-                src={hero.logo}
-                alt="Current profile photo"
-                className="h-16 w-16 rounded-full object-cover"
-              />
-              <button type="button" onClick={() => setHero({ logo: '' })} className={dangerButton}>
-                Remove photo
-              </button>
-            </div>
+        <div className="flex flex-wrap items-center gap-x-8 gap-y-5">
+          {hero.logo ? (
+            <img
+              src={hero.logo}
+              alt="Current profile photo"
+              className="h-28 w-28 shrink-0 rounded-full object-cover shadow-lg shadow-shade/40 ring-4 ring-amber-500/20"
+            />
+          ) : (
+            <span
+              aria-hidden="true"
+              className="gloss flex h-28 w-28 shrink-0 items-center justify-center rounded-full text-4xl font-bold text-pure"
+            >
+              {initialsOf(hero.name)}
+            </span>
           )}
-          <FileField
-            label={hero.logo ? 'Replace photo' : 'Upload photo'}
-            accept={UPLOAD_RULES.image.accept}
-            onFile={handlePhoto}
-            disabled={!uploadsEnabled}
-            hint={
-              uploadsEnabled
-                ? `PNG, JPEG or WebP, up to ${formatBytes(MAX_ORIGINAL_BYTES)}. Made smaller for you, so your page opens fast.`
-                : 'Uploads need Supabase to be configured.'
-            }
-          />
+          <div className="min-w-0 flex-1 basis-64 space-y-4">
+            <FileField
+              action={hero.logo ? 'Replace photo' : 'Upload photo'}
+              extra={
+                hero.logo && (
+                  <button type="button" onClick={() => setHero({ logo: '' })} className={dangerButton}>
+                    Remove photo
+                  </button>
+                )
+              }
+              accept={UPLOAD_RULES.image.accept}
+              onFile={handlePhoto}
+              disabled={!uploadsEnabled}
+              hint={
+                uploadsEnabled
+                  ? `PNG, JPEG or WebP, up to ${formatBytes(MAX_ORIGINAL_BYTES)}. Made smaller for you, so your page opens fast.`
+                  : 'Uploads need Supabase to be configured.'
+              }
+            />
+            <Toggle
+              label="Show profile photo"
+              checked={settings.hero.showLogo}
+              onChange={setShown('showLogo')}
+            />
+          </div>
         </div>
       </Panel>
 
-      <Panel>
-        <div className="space-y-4">
-          <Toggle label="Show name" checked={settings.hero.showName} onChange={setShown('showName')} />
-          <TextField label="Name" value={hero.name} maxLength={100} onChange={(name) => setHero({ name })} />
-        </div>
-      </Panel>
-
-      <Panel>
-        <div className="space-y-4">
-          <Toggle label="Show title" checked={settings.hero.showTitle} onChange={setShown('showTitle')} />
-          <TextField
-            label="Title"
-            value={hero.title}
-            maxLength={200}
-            onChange={(title) => setHero({ title })}
-          />
-        </div>
-      </Panel>
-
-      <Panel>
-        <div className="space-y-4">
-          <Toggle
-            label="Show headline"
-            checked={settings.hero.showHeadline}
-            onChange={setShown('showHeadline')}
-          />
+      <Panel title="Your details">
+        <div className="space-y-6">
+          <div className="grid gap-6 md:grid-cols-2">
+            <TextField
+              label="Name"
+              value={hero.name}
+              maxLength={100}
+              onChange={(name) => setHero({ name })}
+              aside={shownSwitch('Show name', 'showName')}
+            />
+            <TextField
+              label="Title"
+              value={hero.title}
+              maxLength={200}
+              placeholder="Your job, such as Dentist"
+              onChange={(title) => setHero({ title })}
+              aside={shownSwitch('Show title', 'showTitle')}
+            />
+          </div>
           <TextField
             label="Headline"
             value={hero.headline}
             maxLength={300}
+            placeholder="One line about what you do best"
             onChange={(headline) => setHero({ headline })}
-          />
-        </div>
-      </Panel>
-
-      <Panel>
-        <div className="space-y-4">
-          <Toggle
-            label="Show content"
-            checked={settings.hero.showContent}
-            onChange={setShown('showContent')}
+            aside={shownSwitch('Show headline', 'showHeadline')}
           />
           <TextField
             label="Content"
@@ -127,6 +133,7 @@ export default function AboutEditor({ content, update, upload, uploadsEnabled }:
             maxLength={20000}
             hint="Leave a blank line between paragraphs."
             onChange={(text) => update((c) => ({ ...c, about: { ...c.about, content: text } }))}
+            aside={shownSwitch('Show content', 'showContent')}
           />
         </div>
       </Panel>

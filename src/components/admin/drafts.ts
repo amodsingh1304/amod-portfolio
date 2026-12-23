@@ -40,6 +40,13 @@ export function clearAllDrafts(): void {
   }
 }
 
+/** Moves the safety copy along when the portfolio gets a new username, which also makes a new version. */
+export function moveDraft(from: string, to: string, fromVersion: string, toVersion: string): void {
+  const draft = readDraft(from);
+  clearDraft(from);
+  if (draft) writeDraft(to, draft.content, draft.version === fromVersion ? toVersion : draft.version);
+}
+
 export function clearDraft(username: string): void {
   try {
     localStorage.removeItem(PREFIX + username);

@@ -62,6 +62,8 @@ function session() {
   return { access_token, refresh_token: 'refresh', token_type: 'bearer', expires_in: 3600, expires_at, user };
 }
 
+let broken = false;
+
 async function bodyOf(request) {
   let text = '';
   for await (const chunk of request) text += chunk;
@@ -90,6 +92,11 @@ createServer(async (request, response) => {
   };
 
   if (route === 'GET /health') return send(200, {});
+  // Lets a test break the database for a while.
+  if (route === 'POST /test/database') {
+    broken = (await bodyOf(request)).broken;
+    return send(200, {});
+  }
 
   if (route === 'POST /auth/v1/token') {
     const { email, password } = await bodyOf(request);
@@ -97,11 +104,17 @@ createServer(async (request, response) => {
     return send(400, { error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
   }
   if (route === 'GET /auth/v1/user') return send(200, user);
+  if (route === 'PUT /auth/v1/user') return send(200, user);
   if (route === 'POST /auth/v1/logout') return send(204);
   if (route.startsWith('POST /storage/v1/object/list/')) return send(200, []);
 
-  if (url.pathname === '/rest/v1/portfolios' && ['GET', 'PATCH'].includes(request.method)) {
+  if (url.pathname === '/rest/v1/portfolios' && ['GET', 'HEAD', 'PATCH'].includes(request.method)) {
+    if (broken) return send(500, { message: 'The database is broken' });
     const found = matching(url.searchParams);
+    if (request.method === 'HEAD') {
+      response.writeHead(200, { 'Content-Range': `*/${found.length}` });
+      return response.end();
+    }
     if (request.method === 'PATCH') {
       const changes = await bodyOf(request);
       for (const entry of found) Object.assign(entry, changes, { updated_at: new Date().toISOString() });
@@ -113,6 +126,7 @@ createServer(async (request, response) => {
           hero: data.hero,
           settings: data.settings ?? null,
           category: data.category,
+          theme: data.theme ?? null,
         }))
       : found;
     const single = request.headers.accept?.includes('pgrst.object');

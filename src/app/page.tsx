@@ -44,7 +44,7 @@ export default function HomePage() {
             </p>
             <Link
               href="/signup"
-              className="rise mt-9 inline-block rounded-full bg-amber-500 px-8 py-4 text-lg font-semibold text-stone-950 transition-[background-color,box-shadow] duration-300 [--delay:650ms] hover:bg-amber-400 hover:shadow-glow-button"
+              className="rise mt-9 inline-block gloss sheen rounded-full px-8 py-4 text-lg font-semibold text-pure transition-[filter] duration-300 [--delay:650ms] hover:brightness-110"
             >
               Create your portfolio
             </Link>

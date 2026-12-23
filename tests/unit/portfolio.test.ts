@@ -102,12 +102,13 @@ describe('public cards', () => {
   const hero = { name: 'Priya Sharma', title: 'Dentist', logo: 'https://files.example.com/p.jpg' };
 
   it('shows the name, title, photo and category', () => {
-    expect(toCard({ username: 'priya', hero, settings: null, category: 'doctor' })).toEqual({
+    expect(toCard({ username: 'priya', hero, settings: null, category: 'doctor', theme: 'forest' })).toEqual({
       username: 'priya',
       name: 'Priya Sharma',
       title: 'Dentist',
       photo: 'https://files.example.com/p.jpg',
       category: 'doctor',
+      theme: 'forest',
     });
   });
 

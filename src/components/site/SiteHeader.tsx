@@ -91,7 +91,7 @@ export default function SiteHeader({ name, showName, logo, initials, navItems, r
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-canvas/85 shadow-lg shadow-black/30 backdrop-blur-sm">
+      <header className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-canvas/85 shadow-lg shadow-shade/30 backdrop-blur-sm">
         <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500" />
         <div className="container-p relative">
           <nav aria-label="Main" className="flex h-16 items-center justify-between gap-4 md:h-20">
@@ -115,7 +115,7 @@ export default function SiteHeader({ name, showName, logo, initials, navItems, r
                 ) : (
                   <span
                     aria-hidden="true"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500 text-sm font-bold text-white shadow-lg shadow-amber-500/20 md:h-12 md:w-12 md:text-base"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500 text-sm font-bold text-pure shadow-lg shadow-amber-500/20 md:h-12 md:w-12 md:text-base"
                   >
                     {initials}
                   </span>
@@ -174,7 +174,7 @@ export default function SiteHeader({ name, showName, logo, initials, navItems, r
       {menuOpen && (
         <div
           id="mobile-menu"
-          className={`fixed inset-x-0 top-16 z-40 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-white/10 bg-canvas/95 px-4 pb-5 pt-2 shadow-xl shadow-black/40 backdrop-blur-sm md:top-20 md:max-h-[calc(100dvh-5rem)] ${layout.menu}`}
+          className={`fixed inset-x-0 top-16 z-40 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-white/10 bg-canvas/95 px-4 pb-5 pt-2 shadow-xl shadow-shade/40 backdrop-blur-sm md:top-20 md:max-h-[calc(100dvh-5rem)] ${layout.menu}`}
         >
           <ul className="flex flex-col text-base font-medium">
             {navItems.map((item, index) => (

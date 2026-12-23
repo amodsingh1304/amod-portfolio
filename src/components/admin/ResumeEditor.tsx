@@ -14,14 +14,14 @@ export default function ResumeEditor({ content, update, upload, uploadsEnabled }
 
   return (
     <div className="space-y-6">
-      <SectionTitle>Resume</SectionTitle>
-      <Panel>
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+        <SectionTitle>Resume</SectionTitle>
         <Toggle
           label="Show resume buttons"
           checked={settings.showResume}
           onChange={(checked) => update((c) => ({ ...c, settings: { ...c.settings, showResume: checked } }))}
         />
-      </Panel>
+      </div>
       <Panel>
         <div className="space-y-4">
           {resume.url ? (
@@ -49,6 +49,7 @@ export default function ResumeEditor({ content, update, upload, uploadsEnabled }
           )}
           <FileField
             label={`Resume (PDF, up to ${formatBytes(UPLOAD_RULES.resume.maxBytes)})`}
+            action={resume.url ? 'Replace PDF' : 'Upload PDF'}
             accept={UPLOAD_RULES.resume.accept}
             onFile={handleFile}
             disabled={!uploadsEnabled}

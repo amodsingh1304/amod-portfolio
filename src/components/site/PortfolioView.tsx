@@ -26,7 +26,7 @@ export default function PortfolioView({
   const featured = sections.find(({ kind }) => kind === 'projects') ?? sections[0];
 
   return (
-    <div data-theme={content.theme}>
+    <div data-page data-theme={content.theme}>
       <DocumentViewerProvider>
         <SiteHeader
           name={label}

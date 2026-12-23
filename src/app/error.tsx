@@ -4,10 +4,11 @@ import { useEffect } from 'react';
 
 export default function ErrorPage({
   error,
-  reset,
+  retry,
 }: {
   error: Error & { digest?: string };
-  reset: () => void;
+  /** Loads the page's data again, not just the same failed result. */
+  retry: () => void;
 }) {
   useEffect(() => {
     console.error(error);
@@ -19,8 +20,8 @@ export default function ErrorPage({
       <p className="max-w-md text-slate-400">The page could not be loaded. Please try again in a moment.</p>
       <button
         type="button"
-        onClick={reset}
-        className="btn-gradient rounded-full px-6 py-2.5 font-medium text-white transition hover:brightness-110"
+        onClick={() => retry()}
+        className="btn-gradient rounded-full px-6 py-2.5 font-medium text-pure transition hover:brightness-110"
       >
         Try again
       </button>

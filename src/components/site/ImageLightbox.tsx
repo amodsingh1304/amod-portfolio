@@ -29,7 +29,7 @@ export default function ImageLightbox({ src, alt, onClose }: Props) {
         onClick={onClose}
         aria-label="Close"
         data-autofocus
-        className="absolute right-6 top-6 rounded-md p-1 text-white transition hover:text-amber-400"
+        className="absolute right-6 top-6 rounded-md p-1 text-pure transition hover:opacity-70"
       >
         <CloseIcon className="h-7 w-7" />
       </button>

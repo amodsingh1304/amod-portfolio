@@ -25,13 +25,13 @@ export default function CategoryFilter({ category }: { category: Category | unde
       <label htmlFor={id} className="sr-only">
         Category
       </label>
-      <div className="relative w-48">
+      <div className="relative w-56">
         <select
           id={id}
           value={selected}
           onChange={(event) => choose(event.target.value)}
           aria-busy={pending}
-          className="w-full cursor-pointer appearance-none rounded-full border border-transparent bg-white/10 py-2.5 pl-5 pr-11 font-medium text-white transition-colors hover:bg-white/15 [&>option]:bg-canvas"
+          className="w-full cursor-pointer appearance-none rounded-full border border-transparent bg-surface py-3 pl-5 pr-11 font-medium text-white shadow-lg shadow-black/15 outline-pure [&>option]:bg-canvas"
         >
           <option value="">All categories</option>
           {CATEGORY_IDS.map((value) => (
