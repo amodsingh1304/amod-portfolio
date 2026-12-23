@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { CATEGORIES, applyCategory } from '@/lib/content/categories';
-import { demoContent, referencedFiles, starterContent } from '@/lib/content/defaults';
+import { referencedFiles, starterContent } from '@/lib/content/defaults';
 import { CATEGORY_IDS, SECTION_KIND_IDS, parseContent } from '@/lib/content/schema';
-import seed from '@/lib/content/seed.json';
 import { SECTION_KINDS, addSection, emptyItem, sectionsInUse, visibleSections } from '@/lib/content/sections';
+import { oldPortfolio } from '../fixtures/oldPortfolio';
 
 function parse(input: unknown) {
   const result = parseContent(input);
@@ -12,24 +12,30 @@ function parse(input: unknown) {
 }
 
 describe('converting older portfolios', () => {
-  const content = parse(seed);
+  const content = parse(oldPortfolio);
   const items = (kind: string) => content.sections.find((section) => section.kind === kind)!.items;
 
   it('keeps every entry and its text', () => {
     expect(content.category).toBe('engineer');
     expect(content.sections.map((section) => section.id)).toEqual(['skills', 'experience', 'projects']);
     expect(items('skills').map((item) => [item.title, item.tags])).toEqual(
-      seed.skills.categories.map((group) => [group.title, group.skills]),
+      oldPortfolio.skills.categories.map((group) => [group.title, group.skills]),
     );
     expect(
       items('experience').map((item) => [item.subtitle, item.title, item.detail, item.period, item.points]),
     ).toEqual(
-      seed.experience.map((job) => [job.company, job.position, job.project, job.period, job.description]),
+      oldPortfolio.experience.map((job) => [
+        job.company,
+        job.position,
+        job.project,
+        job.period,
+        job.description,
+      ]),
     );
     expect(items('projects').map((item) => [item.title, item.text, item.points, item.tags])).toEqual(
-      seed.projects.map((p) => [p.title, p.description, p.features, p.technologies]),
+      oldPortfolio.projects.map((p) => [p.title, p.description, p.features, p.technologies]),
     );
-    expect(content.about.statistics.map((stat) => stat.value)).toEqual(['0.6+ Years', '4+', '15+', '100%']);
+    expect(content.about.statistics.map((stat) => stat.value)).toEqual(['3 Years', '4+', '15+', '100%']);
   });
 
   it('changes nothing when converted content is saved and loaded again', () => {
@@ -140,7 +146,7 @@ describe('categories', () => {
   });
 
   it('can visit every category within the limits', () => {
-    const all = CATEGORY_IDS.reduce((c, id) => fill(applyCategory(c, id)), demoContent());
+    const all = CATEGORY_IDS.reduce((c, id) => fill(applyCategory(c, id)), parse(oldPortfolio));
     expect(parse(all)).toEqual(all);
   });
 });

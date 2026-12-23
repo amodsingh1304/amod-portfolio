@@ -8,7 +8,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const site = getSiteUrl();
   const portfolios = await listPublishedUsernames();
   return [
-    { url: new URL('/', site).href, changeFrequency: 'weekly', priority: 1 },
+    { url: new URL('/', site).href, changeFrequency: 'daily', priority: 1 },
+    { url: new URL('/portfolios', site).href, changeFrequency: 'daily', priority: 0.9 },
     ...portfolios.map(({ username, updatedAt }) => ({
       url: new URL(`/${username}`, site).href,
       lastModified: updatedAt,

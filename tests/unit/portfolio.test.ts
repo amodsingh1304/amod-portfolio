@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { demoContent, referencedFiles, starterContent } from '@/lib/content/defaults';
+import { referencedFiles, starterContent, toContent } from '@/lib/content/defaults';
 import { publishProblem } from '@/lib/content/view';
-import { sameInstant } from '@/lib/portfolios';
+import { sameInstant, toCard } from '@/lib/portfolios';
 import { ownedFilesByBucket, staleUnusedFiles } from '@/lib/storage';
+import { oldPortfolio } from '../fixtures/oldPortfolio';
 
 const SUPABASE = 'https://project.supabase.co';
 const ALICE = '11111111-1111-1111-1111-111111111111';
@@ -22,10 +23,6 @@ describe('content defaults', () => {
     ]);
     expect(content.sections.every((section) => section.items.length === 0)).toBe(true);
     expect(referencedFiles(content)).toEqual([]);
-  });
-
-  it('ships a valid example portfolio', () => {
-    expect(demoContent().hero.name).not.toBe('');
   });
 });
 
@@ -89,14 +86,43 @@ describe('publishing', () => {
     const named = starterContent('Priya Sharma', 'other');
     expect(publishProblem(named)).toMatch(/empty/);
     expect(publishProblem({ ...named, about: { ...named.about, content: 'Hello' } })).toBeNull();
-    expect(publishProblem(demoContent())).toBeNull();
+    expect(publishProblem(toContent(oldPortfolio, 'test'))).toBeNull();
   });
 
   it('does not count hidden items', () => {
-    const sections = demoContent().sections.map((section) => ({
+    const sections = toContent(oldPortfolio, 'test').sections.map((section) => ({
       ...section,
       items: section.items.map((item) => ({ ...item, visible: false })),
     }));
     expect(publishProblem({ ...starterContent('Priya', 'other'), sections })).toMatch(/empty/);
+  });
+});
+
+describe('public cards', () => {
+  const hero = { name: 'Priya Sharma', title: 'Dentist', logo: 'https://files.example.com/p.jpg' };
+
+  it('shows the name, title, photo and category', () => {
+    expect(toCard({ username: 'priya', hero, settings: null, category: 'doctor' })).toEqual({
+      username: 'priya',
+      name: 'Priya Sharma',
+      title: 'Dentist',
+      photo: 'https://files.example.com/p.jpg',
+      category: 'doctor',
+    });
+  });
+
+  it('leaves out what the owner has hidden, and survives bad data', () => {
+    const settings = { hero: { showName: false, showTitle: false, showLogo: false } };
+    expect(toCard({ username: 'priya', hero, settings, category: null })).toMatchObject({
+      name: '',
+      title: '',
+      photo: '',
+    });
+    expect(
+      toCard({ username: 'priya', hero: { name: 5, title: [] }, settings, category: 'x' }),
+    ).toMatchObject({
+      username: 'priya',
+      name: '',
+    });
   });
 });

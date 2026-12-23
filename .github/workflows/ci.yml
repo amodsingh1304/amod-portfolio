@@ -18,7 +18,7 @@ jobs:
     timeout-minutes: 20
     env:
       NEXT_TELEMETRY_DISABLED: 1
-      # Build and test against the bundled seed content, never real services.
+      # Build and test without real services.
       SUPABASE_URL: ''
       SUPABASE_SERVICE_ROLE_KEY: ''
     steps:

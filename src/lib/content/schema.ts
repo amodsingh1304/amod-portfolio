@@ -55,6 +55,9 @@ const documentSchema = z
 
 export const CATEGORY_IDS = ['engineer', 'doctor', 'teacher', 'freelancer', 'student', 'other'] as const;
 
+/** For portfolios saved before there were categories. */
+export const DEFAULT_CATEGORY = 'engineer';
+
 export const SECTION_KIND_IDS = [
   'skills',
   'experience',
@@ -136,7 +139,7 @@ const contactSettingsSchema = z
   .prefault({});
 
 export const contentSchema = z.object({
-  category: z.enum(CATEGORY_IDS).default('engineer'),
+  category: z.enum(CATEGORY_IDS).default(DEFAULT_CATEGORY),
   hero: z
     .object({
       name: text(100),

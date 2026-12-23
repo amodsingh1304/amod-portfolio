@@ -1,4 +1,3 @@
-import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { errorResponse, readBody, requireUser } from '@/lib/authApi';
 import { NO_STORE, isSameOrigin, jsonError, tooManyRequests } from '@/lib/http';
@@ -6,6 +5,7 @@ import { changeUsername, isUsernameTaken } from '@/lib/portfolios';
 import { clientIp, rateLimit } from '@/lib/rateLimit';
 import { getSupabase } from '@/lib/supabase/admin';
 import { normalizeUsername, usernameProblem } from '@/lib/username';
+import { revalidatePortfolios } from '@/lib/revalidate';
 
 /** Live check while someone types a username: `?name=…` → `{ available, problem }`. */
 export async function GET(request: NextRequest) {
@@ -47,9 +47,7 @@ export async function POST(request: NextRequest) {
   try {
     const result = await changeUsername(user.id, username);
     if (result.previous !== result.username) {
-      revalidatePath(`/${result.previous}`);
-      revalidatePath(`/${result.username}`);
-      revalidatePath('/sitemap.xml');
+      revalidatePortfolios(result.previous, result.username);
     }
     return NextResponse.json(
       { success: true, username: result.username, version: result.version },

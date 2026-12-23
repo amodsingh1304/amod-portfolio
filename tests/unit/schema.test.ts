@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import seed from '@/lib/content/seed.json';
 import { describeIssues, parseContent } from '@/lib/content/schema';
+import { oldPortfolio } from '../fixtures/oldPortfolio';
 
 function parse(input: unknown) {
   const result = parseContent(input);
@@ -23,9 +23,9 @@ describe('parseContent', () => {
     expect(content.settings.contact.showEmail).toBe(true);
   });
 
-  it('parses the bundled seed content', () => {
-    const content = parse(seed);
-    expect(content.hero.name).toBe('Amod Kumar Singh');
+  it('parses an older portfolio', () => {
+    const content = parse(oldPortfolio);
+    expect(content.hero.name).toBe('Test Person');
     expect(itemsOf(content, 'projects').length).toBeGreaterThan(0);
     expect(itemsOf(content, 'projects').every((project) => project.id && project.visible)).toBe(true);
   });

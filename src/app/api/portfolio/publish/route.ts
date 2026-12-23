@@ -1,8 +1,8 @@
-import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { errorResponse, readBody, requireUser } from '@/lib/authApi';
 import { NO_STORE, isSameOrigin, jsonError } from '@/lib/http';
 import { setPublished } from '@/lib/portfolios';
+import { revalidatePortfolios } from '@/lib/revalidate';
 
 /** Shows or hides the signed-in user's portfolio at /username. */
 export async function POST(request: NextRequest) {
@@ -16,8 +16,7 @@ export async function POST(request: NextRequest) {
 
   try {
     const { username, version } = await setPublished(user.id, body.published);
-    revalidatePath(`/${username}`);
-    revalidatePath('/sitemap.xml');
+    revalidatePortfolios(username);
     return NextResponse.json({ success: true, published: body.published, version }, { headers: NO_STORE });
   } catch (error) {
     return errorResponse(error);

@@ -1,9 +1,9 @@
-import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { errorResponse, readBody, requireUser } from '@/lib/authApi';
 import { NO_STORE, isSameOrigin, jsonError, tooManyRequests } from '@/lib/http';
 import { getOwnPortfolio } from '@/lib/portfolios';
 import { rateLimit } from '@/lib/rateLimit';
+import { revalidatePortfolios } from '@/lib/revalidate';
 import { deleteUserFiles } from '@/lib/storage';
 import { getSupabase } from '@/lib/supabase/admin';
 import { createAuthClient } from '@/lib/supabase/auth';
@@ -40,7 +40,7 @@ export async function DELETE(request: NextRequest) {
       return jsonError('Could not delete the account. Please try again.', 500);
     }
     await supabase.auth.signOut({ scope: 'local' });
-    if (portfolio) revalidatePath(`/${portfolio.username}`);
+    if (portfolio) revalidatePortfolios(portfolio.username);
     return NextResponse.json({ success: true }, { headers: NO_STORE });
   } catch (error) {
     return errorResponse(error);

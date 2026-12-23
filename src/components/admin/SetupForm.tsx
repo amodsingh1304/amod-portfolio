@@ -64,7 +64,7 @@ export default function SetupForm({ suggested }: { suggested: string }) {
           maxLength={100}
           value={name}
           onChange={(event) => setName(event.target.value)}
-          placeholder="Priya Sharma"
+          placeholder="Your full name"
           aria-describedby={errorId}
           className={inputClass}
         />

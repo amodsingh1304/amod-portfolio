@@ -1,6 +1,7 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 3100;
+const STUB_PORT = 3101;
 const isCI = Boolean(process.env.CI);
 
 export default defineConfig({
@@ -21,24 +22,33 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], channel: process.env.PW_CHANNEL || undefined },
     },
   ],
-  webServer: {
-    // CI builds in an earlier step; locally, build first so the tests run against production output.
-    command: isCI ? `npm run start -- -p ${PORT}` : `npm run build && npm run start -- -p ${PORT}`,
-    url: `http://localhost:${PORT}`,
-    timeout: 240_000,
-    reuseExistingServer: !isCI,
-    env: {
-      NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`,
-      // Empty values keep .env from supplying real services: no accounts or portfolios exist,
-      // /demo serves the bundled example, and no email is sent.
-      SUPABASE_URL: '',
-      SUPABASE_ANON_KEY: '',
-      SUPABASE_PUBLISHABLE_KEY: '',
-      SUPABASE_SERVICE_ROLE_KEY: '',
-      SMTP_PASS: '',
-      SMTP_USER: '',
-      UPSTASH_REDIS_REST_URL: '',
-      UPSTASH_REDIS_REST_TOKEN: '',
+  webServer: [
+    {
+      // Stands in for Supabase, with one published portfolio.
+      command: 'node tests/stubs/supabase.mjs',
+      url: `http://localhost:${STUB_PORT}/health`,
+      reuseExistingServer: !isCI,
+      env: { PORT: String(STUB_PORT) },
     },
-  },
+    {
+      // CI builds in an earlier step; locally, build first so the tests run against production output.
+      command: isCI ? `npm run start -- -p ${PORT}` : `npm run build && npm run start -- -p ${PORT}`,
+      url: `http://localhost:${PORT}`,
+      timeout: 240_000,
+      reuseExistingServer: !isCI,
+      env: {
+        NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`,
+        // Test values keep .env from supplying real services: portfolios come from the stand-in,
+        // nobody can sign in, and no email is sent.
+        SUPABASE_URL: `http://localhost:${STUB_PORT}`,
+        SUPABASE_ANON_KEY: '',
+        SUPABASE_PUBLISHABLE_KEY: '',
+        SUPABASE_SERVICE_ROLE_KEY: 'test-only',
+        SMTP_PASS: '',
+        SMTP_USER: '',
+        UPSTASH_REDIS_REST_URL: '',
+        UPSTASH_REDIS_REST_TOKEN: '',
+      },
+    },
+  ],
 });

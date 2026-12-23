@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-// The test server has no Supabase or email settings: no accounts or portfolios exist,
-// /demo serves the bundled example, and anything that needs an account explains that.
+// The test server has no accounts or email. Its one portfolio, /test-person, comes from
+// tests/stubs/supabase.mjs, and anything that needs an account explains that.
 
 test.describe('public pages', () => {
   test('landing page invites people to sign up', async ({ page }) => {
@@ -14,8 +14,8 @@ test.describe('public pages', () => {
     await expect(page).toHaveURL(/\/signup$/);
   });
 
-  test('example portfolio renders every section', async ({ page }) => {
-    const response = await page.goto('/demo');
+  test('published portfolio renders every section', async ({ page }) => {
+    const response = await page.goto('/test-person');
     expect(response?.status()).toBe(200);
 
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -26,6 +26,24 @@ test.describe('public pages', () => {
     await expect(page.getByRole('link', { name: /Make your own portfolio/ })).toBeVisible();
   });
 
+  test('published profiles can be filtered and opened', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: 'Published profiles' }).click();
+    await expect(page).toHaveURL(/\/portfolios$/);
+    const profile = page.getByRole('link', { name: /@test-person/ });
+    const filter = page.getByLabel('Category');
+    await expect(profile).toBeVisible();
+
+    await filter.selectOption('Doctor');
+    await expect(page.getByText('No profiles in Doctor yet.')).toBeVisible();
+    await expect(profile).toBeHidden();
+
+    await filter.selectOption('Engineer');
+    await expect(page).toHaveURL(/\/portfolios\?category=engineer$/);
+    await profile.click();
+    await expect(page).toHaveURL(/\/test-person$/);
+  });
+
   test('serves SEO files', async ({ request }) => {
     const robots = await (await request.get('/robots.txt')).text();
     expect(robots).toContain('Disallow: /dashboard');
@@ -33,7 +51,7 @@ test.describe('public pages', () => {
   });
 
   test('shows 404 for unknown usernames and pages', async ({ page }) => {
-    for (const path of ['/no-such-person', '/Not_A_Username', '/a/b']) {
+    for (const path of ['/no-such-person', '/demo', '/Not_A_Username', '/a/b']) {
       const response = await page.goto(path);
       expect(response?.status(), path).toBe(404);
     }
@@ -43,7 +61,7 @@ test.describe('public pages', () => {
 
 test.describe('contact form', () => {
   async function fillForm(page: import('@playwright/test').Page) {
-    await page.goto('/demo#contact');
+    await page.goto('/test-person#contact');
     await page.getByLabel('Name').fill('Test Visitor');
     await page.getByLabel('Email').fill('visitor@example.com');
     await page.getByLabel('Message').fill('Hello from the smoke test.');
@@ -57,7 +75,7 @@ test.describe('contact form', () => {
   });
 
   test("shows the server's error message", async ({ page }) => {
-    // The example portfolio has no owner to email, so the real route answers 503.
+    // No email is set up on the test server, so the real route answers 503.
     await fillForm(page);
     await page.getByRole('button', { name: 'Send Message' }).click();
     await expect(

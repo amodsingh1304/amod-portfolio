@@ -26,7 +26,7 @@ cp .env.example .env.local   # then fill in the values
 npm run dev                  # http://localhost:3000
 ```
 
-Without Supabase settings the landing page and the example at `/demo` work, but nobody can sign up.
+Without Supabase settings the home page works, but nobody can sign up.
 
 ## Environment variables
 
@@ -79,9 +79,9 @@ CI runs all of these on every push to `main` and every pull request (`.github/wo
 ```
 src/
 ├── app/
-│   ├── page.tsx                     # Landing page
+│   ├── page.tsx                     # Home page
+│   ├── portfolios/                  # Every published portfolio, by category
 │   ├── [username]/                  # Public portfolios (ISR) and their social images
-│   ├── demo/                        # Example portfolio
 │   ├── login, signup, forgot-password/
 │   ├── auth/confirm/                # Where email links land
 │   ├── dashboard/                   # Editor, private preview, account settings
@@ -102,7 +102,7 @@ src/
 │   ├── portfolios.ts                # Portfolio storage, always scoped to the owner
 │   ├── authApi.ts                   # Route helpers: current user, error responses
 │   ├── username.ts, passwordPolicy.ts
-│   ├── content/                     # Schema (zod), section kinds, categories, defaults, example content
+│   ├── content/                     # Schema (zod), section kinds, categories, defaults
 │   ├── rateLimit.ts, http.ts        # Request guards
 │   ├── storage.ts, uploads.ts       # Supabase Storage, per-user folders
 │   └── mailer.ts, contact.ts        # Contact form

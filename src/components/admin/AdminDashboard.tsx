@@ -279,7 +279,8 @@ export default function AdminDashboard({
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-950/30 px-5 py-4">
             <p className="text-amber-100">
               Your portfolio is private. Fill it in, save, then publish it to share{' '}
-              <span className="font-medium">/{username}</span>.
+              <span className="font-medium">/{username}</span>. Published portfolios are also listed on the
+              Published profiles page.
             </p>
             <button
               type="button"

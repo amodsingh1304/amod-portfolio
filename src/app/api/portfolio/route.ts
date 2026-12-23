@@ -1,4 +1,3 @@
-import { revalidatePath } from 'next/cache';
 import { NextResponse, type NextRequest } from 'next/server';
 import { errorResponse, readBody, requireUser } from '@/lib/authApi';
 import { referencedFiles, starterContent } from '@/lib/content/defaults';
@@ -6,6 +5,7 @@ import { CATEGORY_IDS, describeIssues, parseContent } from '@/lib/content/schema
 import { HttpError, NO_STORE, isSameOrigin, jsonError, readJson, tooManyRequests } from '@/lib/http';
 import { createPortfolio, isUsernameTaken, savePortfolioContent } from '@/lib/portfolios';
 import { rateLimit } from '@/lib/rateLimit';
+import { revalidatePortfolios } from '@/lib/revalidate';
 import { deleteFiles, pruneUnusedFiles } from '@/lib/storage';
 import { normalizeUsername, usernameProblem } from '@/lib/username';
 
@@ -85,7 +85,7 @@ export async function PUT(request: NextRequest) {
     // And older uploads that were never saved into the portfolio.
     await pruneUnusedFiles(user.id, [...stillUsed]);
 
-    revalidatePath(`/${username}`);
+    revalidatePortfolios(username);
     return NextResponse.json({ success: true, content, version }, { headers: NO_STORE });
   } catch (error) {
     return errorResponse(error);

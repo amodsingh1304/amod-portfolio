@@ -1,7 +1,7 @@
 import 'server-only';
 import { cache } from 'react';
 import { toContent } from '@/lib/content/defaults';
-import type { PortfolioContent } from '@/lib/content/schema';
+import { DEFAULT_CATEGORY, parseContent, type Category, type PortfolioContent } from '@/lib/content/schema';
 import { publishProblem } from '@/lib/content/view';
 import { getSupabase } from '@/lib/supabase/admin';
 import { isUsername } from '@/lib/username';
@@ -219,6 +219,67 @@ export async function changeUsername(
   if (error) fail('update', error);
   if (!data) throw new PortfolioStoreError('Create your portfolio first.');
   return { previous: current.username, username, version: data.updated_at };
+}
+
+/** What a list of portfolios shows about each one. Never contact details. */
+export type PortfolioCard = {
+  username: string;
+  name: string;
+  title: string;
+  photo: string;
+  category: Category;
+};
+
+type CardRow = { username: string; hero: unknown; settings: unknown; category: unknown };
+
+/** The public card for a stored portfolio, leaving out what its owner has hidden. */
+export function toCard({ username, hero, settings, category }: CardRow): PortfolioCard {
+  const parsed = parseContent({ hero, settings, category: category ?? undefined });
+  if (!parsed.success) return { username, name: '', title: '', photo: '', category: 'other' };
+  const { hero: shown, settings: options, category: kind } = parsed.data;
+  return {
+    username,
+    name: options.hero.showName ? shown.name : '',
+    title: options.hero.showTitle ? shown.title : '',
+    photo: options.hero.showLogo ? shown.logo : '',
+    category: kind,
+  };
+}
+
+/** Published portfolios for the public lists, newest first, or null when they cannot be loaded. */
+export async function listPublishedPortfolios({
+  category,
+  limit,
+  offset = 0,
+}: {
+  category?: Category;
+  limit: number;
+  offset?: number;
+}): Promise<{ portfolios: PortfolioCard[]; hasMore: boolean } | null> {
+  const supabase = getSupabase();
+  if (!supabase) return { portfolios: [], hasMore: false };
+  // Only the parts a card needs, and one extra row to know whether there are more.
+  let query = supabase
+    .from(TABLE)
+    .select('username, hero:data->hero, settings:data->settings, category:data->category')
+    .eq('published', true);
+  if (category === DEFAULT_CATEGORY) {
+    // Portfolios saved before categories existed count as the default one.
+    query = query.or(`data->>category.eq.${category},data->>category.is.null`);
+  } else if (category) {
+    query = query.eq('data->>category', category);
+  }
+
+  const { data, error } = await query
+    .order('created_at', { ascending: false })
+    .order('username')
+    .range(offset, offset + limit)
+    .returns<CardRow[]>();
+  if (error) {
+    console.error('Listing portfolios failed:', error.message);
+    return null;
+  }
+  return { portfolios: data.slice(0, limit).map(toCard), hasMore: data.length > limit };
 }
 
 /** Published usernames for the sitemap, newest first. */
