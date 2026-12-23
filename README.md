@@ -12,6 +12,12 @@ A Next.js app where anyone can sign up, fill in their developer portfolio, and s
 - **Security.** Every change is checked against the signed-in user on the server; users' files live in their own storage folders and cleanup can never touch anyone else's. Same-origin checks, zod validation, URL sanitizing, file-type sniffing, rate limits and strict security headers (CSP, HSTS, frame denial).
 - **Account deletion.** Removes the account, the portfolio and every uploaded file.
 
+## Colour themes
+
+Each portfolio has a `theme`, chosen in the dashboard's Design tab. Themes are described in
+`src/lib/content/themes.ts`; `tailwind.config.ts` turns them into CSS variables, so `data-theme` on an
+element recolours everything inside it. To add one, add its id to `THEME_IDS` and describe it in `THEMES`.
+
 ## Tech stack
 
 Next.js 16 · React 19 · TypeScript (strict) · Tailwind CSS 3 · zod · Supabase (Auth, Postgres, Storage) · Nodemailer · Vitest · Playwright

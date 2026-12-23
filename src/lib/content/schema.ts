@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { THEME_IDS } from '@/lib/content/themes';
 import { categoriesWith } from '@/lib/content/categories';
 import { newId } from '@/lib/id';
 import { safeUrl } from '@/lib/url';
@@ -140,6 +141,7 @@ const contactSettingsSchema = z
 
 export const contentSchema = z.object({
   category: z.enum(CATEGORY_IDS).default(DEFAULT_CATEGORY),
+  theme: z.enum(THEME_IDS).default('sunset'),
   hero: z
     .object({
       name: text(100),

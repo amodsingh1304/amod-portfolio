@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { inputClass } from '@/components/admin/fields';
+import { useOrigin } from '@/components/admin/useOrigin';
 import { USERNAME_MAX, normalizeUsername, usernameProblem } from '@/lib/username';
 
 type Props = {
@@ -69,7 +70,7 @@ export default function UsernameInput({
   checkAvailability = false,
   current,
 }: Props) {
-  const host = typeof window === 'undefined' ? '' : window.location.host;
+  const host = useOrigin().replace(/^https?:\/\//, '');
   const status = useAvailability(value, checkAvailability, current);
   return (
     <div>
@@ -92,7 +93,7 @@ export default function UsernameInput({
         aria-describedby={['username-hint', 'username-status', describedBy].filter(Boolean).join(' ')}
         className={inputClass}
       />
-      <p id="username-hint" className="mt-1.5 text-xs text-slate-400" suppressHydrationWarning>
+      <p id="username-hint" className="mt-1.5 text-xs text-slate-400">
         Your portfolio address: {host}/{value || 'your-name'}
       </p>
       <p id="username-status" aria-live="polite" className={`mt-1 text-xs ${STATUS_CLASS[status.state]}`}>

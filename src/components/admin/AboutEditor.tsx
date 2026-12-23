@@ -9,6 +9,7 @@ import {
   dangerButton,
   linkButton,
 } from '@/components/admin/fields';
+import { MAX_ORIGINAL_BYTES } from '@/components/admin/shrinkImage';
 import { patchItem, removeItem, type EditorProps } from '@/components/admin/types';
 import type { HeroSettings, PortfolioContent, Statistic } from '@/lib/content/schema';
 import { newId } from '@/lib/id';
@@ -70,7 +71,7 @@ export default function AboutEditor({ content, update, upload, uploadsEnabled }:
             disabled={!uploadsEnabled}
             hint={
               uploadsEnabled
-                ? `PNG, JPEG or WebP, up to ${formatBytes(UPLOAD_RULES.image.maxBytes)}.`
+                ? `PNG, JPEG or WebP, up to ${formatBytes(MAX_ORIGINAL_BYTES)}. Made smaller for you, so your page opens fast.`
                 : 'Uploads need Supabase to be configured.'
             }
           />

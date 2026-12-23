@@ -24,7 +24,7 @@ export default defineConfig({
   ],
   webServer: [
     {
-      // Stands in for Supabase, with one published portfolio.
+      // Stands in for Supabase, with a few portfolios and one account.
       command: 'node tests/stubs/supabase.mjs',
       url: `http://localhost:${STUB_PORT}/health`,
       reuseExistingServer: !isCI,
@@ -39,10 +39,10 @@ export default defineConfig({
       env: {
         NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`,
         // Test values keep .env from supplying real services: portfolios come from the stand-in,
-        // nobody can sign in, and no email is sent.
+        // the only account is the stand-in's, and no email is sent.
         SUPABASE_URL: `http://localhost:${STUB_PORT}`,
         SUPABASE_ANON_KEY: '',
-        SUPABASE_PUBLISHABLE_KEY: '',
+        SUPABASE_PUBLISHABLE_KEY: 'test-only',
         SUPABASE_SERVICE_ROLE_KEY: 'test-only',
         SMTP_PASS: '',
         SMTP_USER: '',

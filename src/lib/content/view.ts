@@ -19,10 +19,25 @@ export function paragraphsOf(text: string): string[] {
     .filter(Boolean);
 }
 
-/** A plain-text summary for meta descriptions. */
+/** The name and job title as visitors may see them: hidden ones are left out everywhere. */
+export function publicIdentity({ hero, settings }: PortfolioContent, username: string) {
+  const name = settings.hero.showName ? hero.name : '';
+  return {
+    /** Empty when hidden. */
+    name,
+    title: settings.showHero && settings.hero.showTitle ? hero.title : '',
+    headline: settings.showHero && settings.hero.showHeadline ? hero.headline : '',
+    /** Always something to call them by. */
+    label: name || username,
+  };
+}
+
+/** A plain-text summary for meta descriptions, made only from what the page shows. */
 export function summaryOf(content: PortfolioContent, maxLength = 160): string {
-  const source = paragraphsOf(content.about.content)[0] || content.hero.headline || content.hero.title;
-  const text = source.replace(/\s+/g, ' ').trim();
+  const { title, headline } = publicIdentity(content, '');
+  const { showHero, hero } = content.settings;
+  const intro = showHero && hero.showContent ? paragraphsOf(content.about.content)[0] : '';
+  const text = (intro || headline || title).replace(/\s+/g, ' ').trim();
   return text.length > maxLength ? `${text.slice(0, maxLength - 1).trimEnd()}…` : text;
 }
 

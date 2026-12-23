@@ -2,17 +2,11 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  useSyncExternalStore,
-  type KeyboardEvent,
-  type ReactNode,
-} from 'react';
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import AboutEditor from '@/components/admin/AboutEditor';
 import ContactEditor from '@/components/admin/ContactEditor';
+import DesignEditor from '@/components/admin/DesignEditor';
+import NextSteps from '@/components/admin/NextSteps';
 import ResumeEditor from '@/components/admin/ResumeEditor';
 import SectionEditor from '@/components/admin/SectionEditor';
 import SectionsManager from '@/components/admin/SectionsManager';
@@ -23,6 +17,8 @@ import {
   saveContentRequest,
   uploadRequest,
 } from '@/components/admin/api';
+import { clearDraft, readDraft, writeDraft, type Draft } from '@/components/admin/drafts';
+import { useOrigin } from '@/components/admin/useOrigin';
 import type { ContentUpdater, EditorProps } from '@/components/admin/types';
 import type { DocumentRef, PortfolioContent } from '@/lib/content/schema';
 import { sectionTitle, sectionsInUse } from '@/lib/content/sections';
@@ -35,6 +31,7 @@ type Tab = { id: string; label: string; render: (props: EditorProps) => ReactNod
 function tabsFor(content: PortfolioContent): Tab[] {
   return [
     { id: 'sections', label: 'Sections', render: (props) => <SectionsManager {...props} /> },
+    { id: 'design', label: 'Design', render: (props) => <DesignEditor {...props} /> },
     { id: 'about', label: 'About', render: (props) => <AboutEditor {...props} /> },
     ...sectionsInUse(content).map((section) => ({
       id: `section-${section.id}`,
@@ -46,7 +43,7 @@ function tabsFor(content: PortfolioContent): Tab[] {
   ];
 }
 
-type Notice = { kind: 'success' | 'error' | 'info'; text: string };
+type Notice = { kind: 'success' | 'error' | 'info'; text: string; logIn?: boolean };
 
 type Props = {
   initialContent: PortfolioContent;
@@ -75,7 +72,10 @@ export default function AdminDashboard({
   const version = useRef(initialVersion);
   const [publishing, setPublishing] = useState(false);
   const [notice, setNotice] = useState<Notice | null>(null);
+  // Edits left unsaved last time, until the owner restores or discards them.
+  const [draft, setDraft] = useState<Draft | null>(null);
   const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+  const tabsRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   // The tab bar sticks just below the header, whose height changes when it wraps on narrow screens.
   const [headerHeight, setHeaderHeight] = useState(0);
@@ -101,6 +101,29 @@ export default function AdminDashboard({
     return () => clearTimeout(timer);
   }, [notice]);
 
+  // Only the browser has the draft, so it is looked up once the page has loaded.
+  useEffect(() => {
+    const timer = setTimeout(() => setDraft(readDraft(username)), 0);
+    return () => clearTimeout(timer);
+  }, [username]);
+
+  // Keep a safety copy of unsaved edits, shortly after the typing stops.
+  useEffect(() => {
+    if (!unsaved) return;
+    const timer = setTimeout(() => writeDraft(username, content, version.current), 600);
+    return () => clearTimeout(timer);
+  }, [unsaved, content, username]);
+
+  function restoreDraft() {
+    if (draft) setContent(draft.content);
+    setDraft(null);
+  }
+
+  function discardDraft() {
+    if (!unsaved) clearDraft(username);
+    setDraft(null);
+  }
+
   // Warn before leaving with unsaved edits.
   useEffect(() => {
     if (!unsaved) return;
@@ -109,16 +132,18 @@ export default function AdminDashboard({
     return () => window.removeEventListener('beforeunload', onBeforeUnload);
   }, [unsaved]);
 
-  const handleError = useCallback(
-    (error: unknown) => {
-      if (error instanceof UnauthorizedError) {
-        router.replace('/login');
-        return;
-      }
-      setNotice({ kind: 'error', text: error instanceof Error ? error.message : 'Something went wrong' });
-    },
-    [router],
-  );
+  const handleError = useCallback((error: unknown) => {
+    if (error instanceof UnauthorizedError) {
+      // Stay here: leaving would throw away whatever is not saved yet.
+      setNotice({
+        kind: 'error',
+        text: 'Your login has ended, but your changes are still here. Log in in a new tab, then come back and try again.',
+        logIn: true,
+      });
+      return;
+    }
+    setNotice({ kind: 'error', text: error instanceof Error ? error.message : 'Something went wrong' });
+  }, []);
 
   const update: ContentUpdater = useCallback((recipe) => setContent(recipe), []);
 
@@ -145,6 +170,8 @@ export default function AdminDashboard({
       version.current = saved.version;
       setContent(saved.content);
       setSavedContent(saved.content);
+      clearDraft(username);
+      setDraft(null);
       setNotice({ kind: 'success', text: published ? 'Changes saved and published.' : 'Changes saved.' });
     } catch (error) {
       handleError(error);
@@ -183,6 +210,7 @@ export default function AdminDashboard({
   async function logout() {
     if (unsaved && !window.confirm('You have unsaved changes. Log out anyway?')) return;
     await logoutRequest();
+    clearDraft(username);
     router.replace('/login');
     router.refresh();
   }
@@ -199,6 +227,12 @@ export default function AdminDashboard({
     const next = tabs[(index + offset + tabs.length) % tabs.length].id;
     setActiveTab(next);
     tabRefs.current[next]?.focus();
+  }
+
+  function openTab(id: string) {
+    setActiveTab(id);
+    tabRefs.current[id]?.focus({ preventScroll: true });
+    tabsRef.current?.scrollIntoView({ block: 'start' });
   }
 
   const editorProps: EditorProps = { content, update, upload, uploadsEnabled };
@@ -272,9 +306,44 @@ export default function AdminDashboard({
         }`}
       >
         {notice?.text}
+        {notice?.logIn && (
+          <a
+            href="/login"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="mt-2 block font-semibold text-white underline"
+          >
+            Log in ↗
+          </a>
+        )}
       </div>
 
       <main className="container-p py-8">
+        {draft && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-500/40 bg-sky-950/40 px-5 py-4">
+            <p className="text-sky-100">
+              You have changes from {new Date(draft.savedAt).toLocaleString()} that were not saved.
+              {draft.version !== initialVersion &&
+                ' Your portfolio was saved again after that, so restoring them brings back the older text.'}
+            </p>
+            <div className="flex gap-3">
+              <button
+                type="button"
+                onClick={restoreDraft}
+                className="rounded-lg bg-sky-500 px-4 py-2 text-sm font-semibold text-slate-950 transition hover:bg-sky-400"
+              >
+                Restore them
+              </button>
+              <button
+                type="button"
+                onClick={discardDraft}
+                className="rounded-lg border border-sky-400/50 px-4 py-2 text-sm font-medium text-sky-100 transition hover:bg-sky-500/10"
+              >
+                Discard
+              </button>
+            </div>
+          </div>
+        )}
         {!published && (
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-500/40 bg-amber-950/30 px-5 py-4">
             <p className="text-amber-100">
@@ -293,10 +362,12 @@ export default function AdminDashboard({
           </div>
         )}
         {published && <ShareLink username={username} />}
+        <NextSteps content={content} onOpen={openTab} />
         <div
+          ref={tabsRef}
           role="tablist"
           aria-label="Content sections"
-          style={{ top: headerHeight }}
+          style={{ top: headerHeight, scrollMarginTop: headerHeight }}
           className="sticky z-10 mb-8 flex gap-2 overflow-x-auto rounded-xl md:flex-wrap border border-white/10 bg-surface/95 p-2 shadow-lg backdrop-blur-sm"
         >
           {tabs.map((tab, index) => {
@@ -341,12 +412,7 @@ export default function AdminDashboard({
 /** The live address, with a copy button, so it is easy to share. */
 function ShareLink({ username }: { username: string }) {
   const [copied, setCopied] = useState(false);
-  // The server doesn't know the address the browser used, so it is filled in after loading.
-  const origin = useSyncExternalStore(
-    () => () => {},
-    () => window.location.origin,
-    () => '',
-  );
+  const origin = useOrigin();
   const url = `${origin}/${username}`;
 
   async function copy() {

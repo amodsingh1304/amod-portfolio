@@ -47,6 +47,15 @@ export async function createAuthClient(): Promise<SupabaseClient> {
   });
 }
 
+/**
+ * Whether the visitor seems to be signed in, judging only by their cookie. For choosing which
+ * links to show, never for access: it skips checking (and refreshing) the session with Supabase.
+ */
+export async function hasSessionCookie(): Promise<boolean> {
+  const store = await cookies();
+  return store.getAll().some(({ name, value }) => /^sb-.+-auth-token(\.\d+)?$/.test(name) && value !== '');
+}
+
 /** The signed-in user, verified with Supabase (never trusted from the cookie alone), or null. */
 export async function getCurrentUser(): Promise<User | null> {
   // Read cookies first, even when accounts are off: it marks every page that asks "who is this?"

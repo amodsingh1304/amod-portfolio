@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Fragment, type CSSProperties } from 'react';
 import LivePortfolio, { type Profession } from '@/components/site/LivePortfolio';
-import PublicHeader from '@/components/site/PublicHeader';
+import PublicShell from '@/components/site/PublicShell';
 import { CATEGORIES } from '@/lib/content/categories';
 import { CATEGORY_IDS } from '@/lib/content/schema';
 import { display } from '@/lib/fonts';
@@ -23,13 +23,12 @@ const PROFESSIONS: Profession[] = CATEGORY_IDS.filter((id) => id !== 'other').ma
 
 export default function HomePage() {
   return (
-    <div className="flex min-h-dvh flex-col">
-      <PublicHeader />
+    <PublicShell current="home">
       <main id="main" className="home-hero flex flex-1 items-center">
         <div className="container-p grid w-full items-center gap-14 py-12 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-16 lg:py-10">
           <div>
             <h1
-              className={`${display.className} text-5xl font-bold leading-none tracking-tight text-white sm:text-7xl xl:text-[5.25rem]`}
+              className={`${display.className} text-5xl font-bold leading-none tracking-tight text-white sm:text-7xl min-[1400px]:text-[5.25rem]`}
             >
               {HEADLINE.split(' ').map((word, index) => (
                 <Fragment key={word}>
@@ -53,9 +52,6 @@ export default function HomePage() {
           <LivePortfolio professions={PROFESSIONS} />
         </div>
       </main>
-      <footer className="border-t border-white/10">
-        <p className="container-p py-6 text-sm text-stone-400">© {new Date().getFullYear()} Portfolio</p>
-      </footer>
-    </div>
+    </PublicShell>
   );
 }

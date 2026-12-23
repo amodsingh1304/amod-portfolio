@@ -7,6 +7,8 @@ import { downloadUrl } from '@/lib/url';
 
 type Props = {
   hero: PortfolioContent['hero'];
+  /** What to call them when the title is hidden. */
+  label: string;
   about: PortfolioContent['about'];
   settings: PortfolioContent['settings']['hero'];
   resume: DocumentRef | null;
@@ -17,7 +19,7 @@ type Props = {
 
 const STAT_ICONS = [ClockIcon, CodeIcon, LayersIcon, HeartIcon];
 
-export default function AboutSection({ hero, about, settings, resume, featured, showContact }: Props) {
+export default function AboutSection({ hero, label, about, settings, resume, featured, showContact }: Props) {
   const paragraphs = paragraphsOf(about.content);
   const stats = about.statistics
     .filter((stat) => stat.value)
@@ -36,7 +38,7 @@ export default function AboutSection({ hero, about, settings, resume, featured, 
               {hero.title}
             </h1>
           ) : (
-            <h1 className="sr-only">{hero.name}</h1>
+            <h1 className="sr-only">{label}</h1>
           )}
 
           {settings.showHeadline && hero.headline && (

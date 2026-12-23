@@ -4,6 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useState, type FormEvent } from 'react';
 import { postJson } from '@/components/admin/api';
 import { FormAlert } from '@/components/admin/AuthCard';
+import { clearAllDrafts } from '@/components/admin/drafts';
 import PasswordInput from '@/components/admin/PasswordInput';
 
 /** Permanently deletes the account, its portfolio and its files, after the password and a confirm. */
@@ -26,6 +27,7 @@ export default function DeleteAccountForm() {
     setBusy(false);
     if (result.status === 401) return router.replace('/login');
     if (!result.ok) return setError(result.error);
+    clearAllDrafts();
     router.replace('/');
     router.refresh();
   }

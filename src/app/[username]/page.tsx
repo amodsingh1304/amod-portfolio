@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import PortfolioView from '@/components/site/PortfolioView';
-import { summaryOf } from '@/lib/content/view';
+import { publicIdentity, summaryOf } from '@/lib/content/view';
 import { getPublishedPortfolio } from '@/lib/portfolios';
 
 // Each portfolio is rendered on its first visit and cached. Saving or publishing in the
@@ -18,9 +18,9 @@ export async function generateMetadata({ params }: PageProps<'/[username]'>): Pr
   const portfolio = await getPublishedPortfolio(username);
   if (!portfolio) return { title: 'Portfolio not found' };
 
-  const { name, title } = portfolio.content.hero;
-  const pageTitle = [name || username, title].filter(Boolean).join(' — ');
-  const description = summaryOf(portfolio.content) || `${name || username}'s portfolio`;
+  const { label, title } = publicIdentity(portfolio.content, username);
+  const pageTitle = [label, title].filter(Boolean).join(' — ');
+  const description = summaryOf(portfolio.content) || `${label}'s portfolio`;
   return {
     title: pageTitle,
     description,

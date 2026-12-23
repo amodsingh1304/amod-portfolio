@@ -7,7 +7,7 @@ import RevealOnScroll from '@/components/site/RevealOnScroll';
 import SiteHeader from '@/components/site/SiteHeader';
 import type { PortfolioContent } from '@/lib/content/schema';
 import { sectionTitle, visibleSections } from '@/lib/content/sections';
-import { hasContactDetails, initialsOf, navItemsOf, visibleResume } from '@/lib/content/view';
+import { hasContactDetails, initialsOf, navItemsOf, publicIdentity, visibleResume } from '@/lib/content/view';
 
 /** One person's portfolio page. Sections with nothing in them are left out. */
 export default function PortfolioView({
@@ -18,6 +18,7 @@ export default function PortfolioView({
   username: string;
 }) {
   const { hero, about, contact, settings } = content;
+  const { name, label } = publicIdentity(content, username);
   const sections = visibleSections(content);
   const showContact = hasContactDetails(content);
   const resume = visibleResume(content);
@@ -25,38 +26,43 @@ export default function PortfolioView({
   const featured = sections.find(({ kind }) => kind === 'projects') ?? sections[0];
 
   return (
-    <DocumentViewerProvider>
-      <SiteHeader
-        name={hero.name}
-        showName={settings.hero.showName && Boolean(hero.name)}
-        logo={settings.hero.showLogo ? hero.logo || null : undefined}
-        initials={initialsOf(hero.name)}
-        navItems={navItemsOf(content)}
-        resume={resume && { title: 'Resume', ...resume }}
-      />
+    <div data-theme={content.theme}>
+      <DocumentViewerProvider>
+        <SiteHeader
+          name={label}
+          showName={Boolean(name)}
+          logo={settings.hero.showLogo ? hero.logo || null : undefined}
+          initials={initialsOf(label)}
+          navItems={navItemsOf(content)}
+          resume={resume && { title: 'Resume', ...resume }}
+        />
 
-      <main id="main" tabIndex={-1} className="min-h-screen bg-transparent text-slate-50 outline-none">
-        {settings.showHero && (
-          <AboutSection
-            hero={hero}
-            about={about}
-            settings={settings.hero}
-            resume={resume}
-            featured={featured ? { id: featured.id, title: sectionTitle(featured) } : null}
-            showContact={showContact}
-          />
-        )}
-        {sections.map((section) => (
-          <SectionBlock key={section.id} section={section} />
-        ))}
-        {showContact && <ContactSection contact={contact} settings={settings.contact} username={username} />}
-      </main>
+        <main id="main" tabIndex={-1} className="min-h-screen bg-transparent text-slate-50 outline-none">
+          {settings.showHero && (
+            <AboutSection
+              hero={hero}
+              label={label}
+              about={about}
+              settings={settings.hero}
+              resume={resume}
+              featured={featured ? { id: featured.id, title: sectionTitle(featured) } : null}
+              showContact={showContact}
+            />
+          )}
+          {sections.map((section) => (
+            <SectionBlock key={section.id} section={section} />
+          ))}
+          {showContact && (
+            <ContactSection contact={contact} settings={settings.contact} username={username} />
+          )}
+        </main>
 
-      <SiteFooter name={hero.name} />
-      <RevealOnScroll />
-      <noscript>
-        <style>{'.reveal{opacity:1;transform:none}'}</style>
-      </noscript>
-    </DocumentViewerProvider>
+        <SiteFooter name={label} />
+        <RevealOnScroll />
+        <noscript>
+          <style>{'.reveal{opacity:1;transform:none}'}</style>
+        </noscript>
+      </DocumentViewerProvider>
+    </div>
   );
 }

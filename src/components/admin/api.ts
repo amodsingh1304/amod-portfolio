@@ -1,4 +1,5 @@
 import type { DocumentRef, PortfolioContent } from '@/lib/content/schema';
+import { MAX_ORIGINAL_BYTES, shrinkImage } from '@/components/admin/shrinkImage';
 import { detectFileType } from '@/lib/fileType';
 import { UPLOAD_RULES, formatBytes, type UploadKind } from '@/lib/uploads';
 
@@ -32,7 +33,10 @@ export async function saveContentRequest(
 
 export async function uploadRequest(kind: UploadKind, file: File): Promise<DocumentRef> {
   const rules = UPLOAD_RULES[kind];
-  if (file.size > rules.maxBytes) throw new Error(`File must be ${formatBytes(rules.maxBytes)} or smaller`);
+  const isImage = kind === 'image';
+  // Photos are made smaller below, so a big one straight from a phone is fine.
+  const limit = isImage ? MAX_ORIGINAL_BYTES : rules.maxBytes;
+  if (file.size > limit) throw new Error(`File must be ${formatBytes(limit)} or smaller`);
 
   // Check the file's real type up front so the admin gets an instant answer.
   const type = detectFileType(new Uint8Array(await file.slice(0, 16).arrayBuffer()));
@@ -40,8 +44,11 @@ export async function uploadRequest(kind: UploadKind, file: File): Promise<Docum
     throw new Error(`Only ${rules.types.join(', ').toUpperCase()} files are allowed`);
   }
 
+  const ready = isImage ? await shrinkImage(file) : file;
+  if (ready.size > rules.maxBytes) throw new Error(`File must be ${formatBytes(rules.maxBytes)} or smaller`);
+
   const form = new FormData();
-  form.append('file', file);
+  form.append('file', ready);
   const response = await fetch(`/api/uploads?kind=${kind}`, { method: 'POST', body: form });
   if (!response.ok) throw await errorFrom(response, 'Upload failed');
   return (await response.json()) as DocumentRef;

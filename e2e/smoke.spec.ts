@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-// The test server has no accounts or email. Its one portfolio, /test-person, comes from
-// tests/stubs/supabase.mjs, and anything that needs an account explains that.
+// The test server sends no email. Its portfolios and its one account come from
+// tests/stubs/supabase.mjs.
 
 test.describe('public pages', () => {
   test('landing page invites people to sign up', async ({ page }) => {
@@ -42,6 +42,38 @@ test.describe('public pages', () => {
     await expect(page).toHaveURL(/\/portfolios\?category=engineer$/);
     await profile.click();
     await expect(page).toHaveURL(/\/test-person$/);
+  });
+
+  test('on a phone, the side menu opens, closes and moves between pages', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/');
+    const menu = page.getByRole('dialog', { name: 'Menu' });
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await expect(menu.getByRole('link', { name: 'Home' })).toHaveAttribute('aria-current', 'page');
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeHidden();
+
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    await menu.getByRole('link', { name: 'Published profiles' }).click();
+    await expect(page).toHaveURL(/\/portfolios$/);
+    await expect(menu).toBeHidden();
+  });
+
+  test('a hidden name and title stay hidden, and the theme applies', async ({ page }) => {
+    const response = await page.goto('/hidden-name');
+    expect(await response?.text()).not.toContain('Secret');
+    await expect(page).toHaveTitle('hidden-name');
+    await expect(page.locator('[data-theme="forest"]')).toHaveCSS('background-image', /linear-gradient/);
+  });
+
+  test('pages load without script errors', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    for (const path of ['/', '/portfolios', '/test-person', '/login', '/signup', '/forgot-password']) {
+      await page.goto(path);
+      await page.waitForLoadState('networkidle');
+    }
+    expect(errors).toEqual([]);
   });
 
   test('serves SEO files', async ({ request }) => {
@@ -96,12 +128,12 @@ test.describe('accounts', () => {
     await expect(page).toHaveURL(/\/login$/);
   });
 
-  test('log in explains when accounts are unavailable', async ({ page }) => {
+  test('log in refuses a wrong password', async ({ page }) => {
     await page.goto('/login');
     await page.getByLabel('Email').fill('someone@example.com');
     await page.getByLabel('Password', { exact: true }).fill('a password');
     await page.getByRole('button', { name: 'Log in' }).click();
-    await expect(page.getByRole('alert').filter({ hasText: 'not available' })).toBeVisible();
+    await expect(page.getByRole('alert').filter({ hasText: 'Wrong email or password' })).toBeVisible();
   });
 
   test('sign up checks the form before sending it', async ({ page }) => {

@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
-import { initialsOf } from '@/lib/content/view';
+import { THEMES } from '@/lib/content/themes';
+import { initialsOf, publicIdentity } from '@/lib/content/view';
 import { getPublishedPortfolio } from '@/lib/portfolios';
 
 export const alt = 'Portfolio preview';
@@ -14,8 +15,10 @@ export function generateStaticParams() {
 export default async function OpengraphImage({ params }: { params: Promise<{ username: string }> }) {
   const { username } = await params;
   const portfolio = await getPublishedPortfolio(username);
-  const hero = portfolio?.content.hero ?? { name: '', title: '', headline: '' };
-  const name = hero.name || (portfolio ? username : 'Portfolio');
+  const { label, title, headline } = portfolio
+    ? publicIdentity(portfolio.content, username)
+    : { label: 'Portfolio', title: '', headline: '' };
+  const { page, swatch } = THEMES[portfolio?.content.theme ?? 'sunset'];
 
   return new ImageResponse(
     <div
@@ -26,7 +29,7 @@ export default async function OpengraphImage({ params }: { params: Promise<{ use
         flexDirection: 'column',
         justifyContent: 'center',
         padding: '80px',
-        background: 'linear-gradient(135deg, #0d080b 0%, #1a0f12 45%, #231116 75%, #120c09 100%)',
+        background: `linear-gradient(135deg, ${page[0]} 0%, ${page[1]} 70%, ${page[2]} 100%)`,
         color: '#f1f5f9',
         fontFamily: 'sans-serif',
       }}
@@ -39,17 +42,17 @@ export default async function OpengraphImage({ params }: { params: Promise<{ use
           width: 120,
           height: 120,
           borderRadius: 28,
-          background: 'linear-gradient(135deg, #f59e0b, #f97316, #f43f5e)',
+          background: `linear-gradient(135deg, ${swatch[0]}, ${swatch[1]})`,
           fontSize: 52,
           fontWeight: 700,
           marginBottom: 48,
         }}
       >
-        {initialsOf(name)}
+        {initialsOf(label)}
       </div>
-      <div style={{ fontSize: 72, fontWeight: 800, letterSpacing: '-0.02em' }}>{name}</div>
-      {hero.title && <div style={{ fontSize: 36, color: '#fbbf24', marginTop: 20 }}>{hero.title}</div>}
-      {hero.headline && <div style={{ fontSize: 28, color: '#a8a29e', marginTop: 28 }}>{hero.headline}</div>}
+      <div style={{ fontSize: 72, fontWeight: 800, letterSpacing: '-0.02em' }}>{label}</div>
+      {title && <div style={{ fontSize: 36, color: swatch[2], marginTop: 20 }}>{title}</div>}
+      {headline && <div style={{ fontSize: 28, color: '#a8a29e', marginTop: 28 }}>{headline}</div>}
     </div>,
     size,
   );
