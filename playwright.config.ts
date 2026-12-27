@@ -49,6 +49,7 @@ export default defineConfig({
         SUPABASE_SERVICE_ROLE_KEY: 'test-only',
         SMTP_PASS: '',
         SMTP_USER: '',
+        REPORT_EMAIL: '',
         UPSTASH_REDIS_REST_URL: '',
         UPSTASH_REDIS_REST_TOKEN: '',
       },

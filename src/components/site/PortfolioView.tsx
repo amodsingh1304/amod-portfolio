@@ -57,7 +57,7 @@ export default function PortfolioView({
           )}
         </main>
 
-        <SiteFooter name={label} />
+        <SiteFooter name={label} username={username} />
         <RevealOnScroll />
         <noscript>
           <style>{'.reveal{opacity:1;transform:none}'}</style>

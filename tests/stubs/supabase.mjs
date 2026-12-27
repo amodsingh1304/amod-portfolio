@@ -159,7 +159,9 @@ createServer(async (request, response) => {
     return send(201, rows.at(-1));
   }
   if (url.pathname === '/rest/v1/portfolios' && ['GET', 'HEAD', 'PATCH'].includes(request.method)) {
-    if (broken) return send(500, { message: 'The database is broken' });
+    // Only for the owner's own pages, since other tests run at the same time.
+    if (broken && url.searchParams.get('user_id') === 'eq.owner')
+      return send(500, { message: 'The database is broken' });
     const found = matching(url.searchParams);
     if (request.method === 'HEAD') {
       response.writeHead(200, { 'Content-Range': `*/${found.length}` });

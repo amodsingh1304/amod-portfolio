@@ -23,6 +23,13 @@ export default async function SignupPage() {
       }
     >
       <SignupForm />
+      <p className="mt-5 text-center text-sm text-slate-400">
+        Read our{' '}
+        <Link href="/privacy" className={authLink}>
+          privacy policy
+        </Link>{' '}
+        to see how we use your information.
+      </p>
     </AuthCard>
   );
 }

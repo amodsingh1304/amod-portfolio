@@ -11,7 +11,7 @@ const pill =
   'inline-flex outline-pure h-9 items-center gap-2 rounded-full px-2.5 transition-[color,background-color,border-color,box-shadow] duration-200 sm:h-10';
 
 /** The site's own top bar (not the one on people's portfolios). It stays in view while scrolling. */
-export default async function PublicHeader({ current }: { current: SitePage }) {
+export default async function PublicHeader({ current }: { current?: SitePage }) {
   const signedIn = await hasSessionCookie();
   return (
     <header className="sticky top-0 z-30 gloss-bar text-pure">
