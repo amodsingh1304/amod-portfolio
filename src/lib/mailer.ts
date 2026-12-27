@@ -1,6 +1,8 @@
 import 'server-only';
 import nodemailer, { type Transporter } from 'nodemailer';
 import type { ContactMessage } from '@/lib/contact';
+import type { Report } from '@/lib/report';
+import { getSiteUrl } from '@/lib/site';
 
 /** One transporter per SMTP login, reused across requests. */
 const transporters = new Map<string, Transporter>();
@@ -45,6 +47,35 @@ export async function sendContactMessage(to: string, message: ContactMessage): P
     subject: `New message from ${message.name}`,
     text: `From: ${message.name} <${message.email}>\n\n${message.message}`,
     html: `<p><strong>From:</strong> ${escapeHtml(message.name)} &lt;${escapeHtml(message.email)}&gt;</p><p>${html}</p>`,
+  });
+}
+
+/** Where reports go: REPORT_EMAIL, or the mailbox the site sends from. Null when email is not set up. */
+export function reportRecipient(): string | null {
+  return (isMailConfigured() && (process.env.REPORT_EMAIL || process.env.SMTP_USER)) || null;
+}
+
+/** Sends a report to the people who run the site. Plain text: everything in it came from a stranger. */
+export async function sendReport(to: string, { reason, profile, details, email }: Report): Promise<void> {
+  const user = process.env.SMTP_USER || to;
+  const next = reason.aboutProfile
+    ? 'To hide the profile: Supabase, Table Editor, portfolios, set "published" to false.'
+    : 'Before you change or delete an account, write to its login email and wait for an answer: anyone can type an address here.';
+  await getTransporter(user).sendMail({
+    from: { name: 'Portfolio reports', address: user },
+    ...(email ? { replyTo: email } : {}),
+    to,
+    subject: reason.aboutProfile ? `Report about /${profile}: ${reason.label}` : `Account: ${reason.label}`,
+    text: [
+      `Reason: ${reason.label}`,
+      ...(reason.aboutProfile ? [`Profile: ${new URL(`/${profile}`, getSiteUrl()).href}`] : []),
+      `From: ${email || 'no email given'}`,
+      '',
+      details,
+      '',
+      '---',
+      next,
+    ].join('\n'),
   });
 }
 

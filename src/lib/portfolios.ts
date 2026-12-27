@@ -4,6 +4,7 @@ import { toContent } from '@/lib/content/defaults';
 import { DEFAULT_CATEGORY, parseContent, type Category, type PortfolioContent } from '@/lib/content/schema';
 import type { Theme } from '@/lib/content/themes';
 import { publishProblem } from '@/lib/content/view';
+import { searchFilters } from '@/lib/profileSearch';
 import { getSupabase } from '@/lib/supabase/admin';
 import { isUsername } from '@/lib/username';
 
@@ -103,6 +104,22 @@ export async function getOwnPortfolio(userId: string): Promise<Portfolio | null>
   const { data, error } = await client().from(TABLE).select(COLUMNS).eq('user_id', userId).maybeSingle<Row>();
   if (error) fail('load', error);
   return data ? fromRow(data) : null;
+}
+
+/** Just the signed-in user's name and photo, for the top bar. Theirs to see even when hidden from others. */
+export async function getOwnProfile(
+  userId: string,
+): Promise<{ username: string; name: string; photo: string } | null> {
+  const { data, error } = await client()
+    .from(TABLE)
+    .select('username, hero:data->hero')
+    .eq('user_id', userId)
+    .maybeSingle<{ username: string; hero: unknown }>();
+  if (error) fail('load', error);
+  if (!data) return null;
+  const parsed = parseContent({ hero: data.hero });
+  const { name, logo } = parsed.success ? parsed.data.hero : { name: '', logo: '' };
+  return { username: data.username, name, photo: logo };
 }
 
 export async function isUsernameTaken(username: string): Promise<boolean> {
@@ -253,10 +270,13 @@ export function toCard({ username, hero, settings, category, theme }: CardRow): 
 /** Published portfolios for the public lists, newest first, or null when they cannot be loaded. */
 export async function listPublishedPortfolios({
   category,
+  search = '',
   limit,
   offset = 0,
 }: {
   category?: Category;
+  /** Words that must all be in the username, name, title or category. */
+  search?: string;
   limit: number;
   offset?: number;
 }): Promise<{ portfolios: PortfolioCard[]; hasMore: boolean } | null> {
@@ -273,6 +293,7 @@ export async function listPublishedPortfolios({
   } else if (category) {
     query = query.eq('data->>category', category);
   }
+  for (const filter of searchFilters(search)) query = query.or(filter);
 
   const { data, error } = await query
     .order('created_at', { ascending: false })

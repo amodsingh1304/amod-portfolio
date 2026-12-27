@@ -7,7 +7,8 @@ import { CloseIcon, MenuIcon } from '@/components/ui/icons';
 export type SitePage = 'home' | 'portfolios' | 'dashboard';
 
 type Props = {
-  current: SitePage;
+  /** Left out on pages that are not in the bar. */
+  current?: SitePage;
   /** Adds the link to the dashboard. */
   signedIn: boolean;
   /** Runs before leaving, for example to ask about unsaved changes. */

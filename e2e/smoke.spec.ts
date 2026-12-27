@@ -50,6 +50,51 @@ test.describe('public pages', () => {
     await expect(page).toHaveURL(/\/portfolios\?category=engineer$/);
   });
 
+  test('published profiles can be searched', async ({ page }) => {
+    await page.goto('/portfolios');
+    const search = page.getByLabel('Search profiles');
+    const person = page.getByRole('link', { name: /@test-person/ });
+    const hidden = page.getByRole('link', { name: /@hidden-name/ });
+    await expect(hidden).toBeVisible();
+
+    // Results follow the typing, in any order and case.
+    await search.pressSequentially('PERSON tes');
+    await expect(hidden).toBeHidden();
+    await expect(person).toBeVisible();
+    await expect(page).toHaveURL(/\?q=PERSON\+tes$/);
+
+    // Works together with the category.
+    await page.getByLabel('Category').selectOption('Teacher');
+    await expect(page.getByText('No profiles found for “PERSON tes” in Teacher.')).toBeVisible();
+    await expect(page).toHaveURL(/q=PERSON\+tes&category=teacher$/);
+    await page.getByRole('link', { name: 'Show all profiles' }).click();
+    await expect(hidden).toBeVisible();
+    await expect(search).toHaveValue('');
+
+    // What an owner has hidden cannot be found, but their username and category can.
+    await search.fill('Secret');
+    await expect(page.getByText('No profiles found for “Secret”.')).toBeVisible();
+    await search.fill('teacher');
+    await expect(hidden).toBeVisible();
+    await expect(person).toBeHidden();
+
+    // Clearing the box while a search is still loading brings everyone back.
+    await page.route(/portfolios\?q=zz/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue().catch(() => undefined);
+    });
+    await search.fill('zz');
+    await page.waitForRequest(/portfolios\?q=zz/);
+    await search.fill('');
+    await expect(page).toHaveURL(/\/portfolios$/);
+    await expect(person).toBeVisible();
+    await expect(hidden).toBeVisible();
+
+    // Symbols that mean something to the database are harmless.
+    await page.goto(`/portfolios?q=${encodeURIComponent('test),(%*"')}`);
+    await expect(person).toBeVisible();
+  });
+
   test('on a phone, the side menu opens, closes and moves between pages', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');
@@ -75,7 +120,17 @@ test.describe('public pages', () => {
   test('pages load without script errors', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    for (const path of ['/', '/portfolios', '/test-person', '/login', '/signup', '/forgot-password']) {
+    for (const path of [
+      '/',
+      '/portfolios',
+      '/test-person',
+      '/login',
+      '/signup',
+      '/forgot-password',
+      '/privacy',
+      '/delete-account',
+      '/report',
+    ]) {
       await page.goto(path);
       await page.waitForLoadState('networkidle');
     }
@@ -94,6 +149,50 @@ test.describe('public pages', () => {
       expect(response?.status(), path).toBe(404);
     }
     await expect(page.getByRole('link', { name: /back/i })).toBeVisible();
+  });
+});
+
+test.describe('privacy and reports', () => {
+  test('the help pages are linked from every page of the site', async ({ page }) => {
+    await page.goto('/');
+    for (const [link, heading] of [
+      ['Privacy', 'Privacy policy'],
+      ['Delete account', 'Delete your account'],
+      ['Report or contact us', 'Report a profile or contact us'],
+    ]) {
+      await page.getByRole('navigation', { name: 'Help' }).getByRole('link', { name: link }).click();
+      await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
+    }
+  });
+
+  test('a profile can be reported from its page', async ({ page }) => {
+    await page.goto('/test-person');
+    await page.getByRole('link', { name: 'Report this profile' }).click();
+    await expect(page.getByLabel('Username of the profile')).toHaveValue('test-person');
+    await page.getByLabel('What is it about?').selectOption('It pretends to be someone else');
+    await page.getByLabel('What is wrong?').fill('This is not the real person.');
+
+    // No email is set up on the test server, so the real route says it cannot send.
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByText('Reports cannot be sent right now')).toBeVisible();
+    await expect(page.getByLabel('What is wrong?')).toHaveValue('This is not the real person.');
+
+    let sent: Record<string, string> = {};
+    await page.route('**/api/report', (route) => {
+      sent = route.request().postDataJSON();
+      return route.fulfill({ json: { success: true } });
+    });
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(page.getByText('Thank you. We have received your message')).toBeVisible();
+    expect(sent).toMatchObject({ reason: 'fake', profile: 'test-person', email: '' });
+  });
+
+  test('asking for deletion needs an email, not a profile', async ({ page }) => {
+    await page.goto('/delete-account');
+    await page.getByRole('link', { name: 'ask us to delete it' }).click();
+    await expect(page.getByLabel('What is it about?')).toHaveValue('delete');
+    await expect(page.getByLabel('Username of the profile')).toHaveCount(0);
+    await expect(page.getByLabel('Your email')).toHaveAttribute('required');
   });
 });
 

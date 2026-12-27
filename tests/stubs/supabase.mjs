@@ -79,6 +79,39 @@ async function bodyOf(request) {
   return text ? JSON.parse(text) : {};
 }
 
+/** Splits `a,b(c,d)` at the commas outside brackets. */
+function parts(list) {
+  let depth = 0;
+  let current = '';
+  const found = [];
+  for (const letter of list) {
+    if (letter === '(') depth += 1;
+    if (letter === ')') depth -= 1;
+    if (letter === ',' && depth === 0) {
+      found.push(current);
+      current = '';
+    } else current += letter;
+  }
+  return [...found, current];
+}
+
+/** Whether a row passes a filter such as `or(username.ilike.*a*,data->>category.is.null)`. */
+function passes(entry, filter) {
+  const group = /^(and|or)\((.*)\)$/.exec(filter);
+  if (group) {
+    const test = (part) => passes(entry, part);
+    return group[1] === 'or' ? parts(group[2]).some(test) : parts(group[2]).every(test);
+  }
+  const [, path, operator, wanted] = /^([^.]+)\.([a-z]+)\.(.*)$/.exec(filter);
+  const value = path.split(/->>?/).reduce((from, key) => from?.[key], entry) ?? null;
+  if (operator === 'is') return value === null;
+  if (value === null) return false;
+  if (operator === 'eq') return String(value) === wanted;
+  if (operator === 'neq') return String(value) !== wanted;
+  if (operator === 'ilike') return String(value).toLowerCase().includes(wanted.slice(1, -1).toLowerCase());
+  throw new Error(`Unknown filter: ${filter}`);
+}
+
 /** The rows that match filters such as `username=eq.someone`. */
 function matching(params) {
   const wanted = (key) => /^eq\.(.*)$/.exec(params.get(key) ?? '')?.[1];
@@ -88,7 +121,7 @@ function matching(params) {
         (key) => wanted(key) === undefined || wanted(key) === String(entry[key]),
       ) &&
       (wanted('data->>category') === undefined || wanted('data->>category') === entry.data.category) &&
-      (!params.get('or') || params.get('or').includes(`eq.${entry.data.category}`)),
+      params.getAll('or').every((filter) => passes(entry, `or${filter}`)),
   );
 }
 
@@ -126,7 +159,9 @@ createServer(async (request, response) => {
     return send(201, rows.at(-1));
   }
   if (url.pathname === '/rest/v1/portfolios' && ['GET', 'HEAD', 'PATCH'].includes(request.method)) {
-    if (broken) return send(500, { message: 'The database is broken' });
+    // Only for the owner's own pages, since other tests run at the same time.
+    if (broken && url.searchParams.get('user_id') === 'eq.owner')
+      return send(500, { message: 'The database is broken' });
     const found = matching(url.searchParams);
     if (request.method === 'HEAD') {
       response.writeHead(200, { 'Content-Range': `*/${found.length}` });

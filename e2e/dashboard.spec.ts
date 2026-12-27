@@ -311,3 +311,70 @@ test('the contact tab says which address gets the messages', async ({ page }) =>
   await page.getByLabel('Email', { exact: true }).fill('shown@example.com');
   await expect(note).toBeVisible();
 });
+
+test('the top bar shows who is logged in', async ({ page, browser }) => {
+  await openDashboard(page);
+  const setHero = (hero: object) =>
+    page.evaluate(async (data) => {
+      const response = await fetch('/api/portfolio', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ category: 'doctor', hero: data }),
+      });
+      return response.status;
+    }, hero);
+  const me = page.getByRole('navigation', { name: 'Account' }).getByRole('link');
+
+  // Their own name, even when they hide it from visitors.
+  expect(await setHero({ name: 'Olive Owner', logo: '/icon.svg' })).toBe(200);
+  for (const path of ['/', '/portfolios']) {
+    await page.goto(path);
+    await expect(me).toHaveText(/Olive Owner/);
+    await expect(me.locator('img')).toHaveAttribute('src', '/icon.svg');
+  }
+  expect(await setHero({ name: 'Olive Owner' })).toBe(200);
+  await page.goto('/');
+  await expect(me).toContainText('OO');
+  // They already have a portfolio, so the page does not ask them to make one.
+  await expect(page.getByRole('link', { name: 'Create your portfolio' })).toHaveCount(0);
+  await page.getByRole('link', { name: 'Open my dashboard' }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto('/');
+  await me.click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+
+  // Nobody else sees it, and a login that is no longer valid does not break the page.
+  const visitor = await browser.newContext();
+  const other = await visitor.newPage();
+  await other.goto('/');
+  await expect(other.getByRole('link', { name: 'Log in' })).toBeVisible();
+  await expect(other.getByRole('link', { name: 'Create your portfolio' })).toBeVisible();
+  await expect(other.getByText('Olive Owner')).toHaveCount(0);
+  const [session] = cookies.filter(({ name }) => name.startsWith('sb-'));
+  await visitor.addCookies([{ ...session, value: 'broken' }]);
+  expect((await other.goto('/'))?.status()).toBe(200);
+  await expect(other.getByRole('heading', { level: 1 })).toBeVisible();
+  await expect(other.getByText('Olive Owner')).toHaveCount(0);
+  await visitor.close();
+});
+
+test('logging out from the home page', async ({ page }) => {
+  await openDashboard(page);
+  await page.goto('/');
+  const logOut = page.getByRole('button', { name: 'Log out' });
+
+  // Without a connection it says so, and the login stays.
+  await page.route('**/api/auth/logout', (route) => route.abort());
+  const [dialog] = await Promise.all([page.waitForEvent('dialog'), logOut.click({ noWaitAfter: true })]);
+  expect(dialog.message()).toContain('still logged in');
+  await dialog.accept();
+  await page.unroute('**/api/auth/logout');
+
+  await logOut.click();
+  await expect(page.getByRole('link', { name: 'Log in' })).toBeVisible();
+  await expect(logOut).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Create your portfolio' })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+  await page.goto('/dashboard');
+  await expect(page).toHaveURL(/\/login/);
+});

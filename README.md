@@ -7,6 +7,7 @@ A Next.js app where anyone can sign up, fill in their developer portfolio, and s
 - **Accounts.** Sign up with an emailed code, log in with email and password, and reset a forgotten password with an emailed code. Supabase Auth stores the accounts and checks the codes; the site sends the code emails itself through your SMTP account, so Supabase needs no email setup.
 - **One portfolio per account.** Pick a username, fill in about, skills, experience, projects, resume and contact details, upload a photo and PDFs, preview privately, then publish to `/username`.
 - **Fast, indexable public pages.** Each portfolio is rendered on its first visit and cached (ISR). Saving or publishing refreshes it immediately. Per-person titles, descriptions and social preview images, and published portfolios are listed in `sitemap.xml`.
+- **Reports and privacy.** `/report` emails the site's owner about a profile or an account, `/privacy` says what is collected (keep it true when that changes), and `/delete-account` explains deletion.
 - **Contact form.** Messages go to the owner's verified sign-in email (never an address typed into the content, so the form cannot relay mail to strangers), and that address is never sent to the browser. Validation, a spam trap and rate limits.
 - **Safe editing.** Saves carry the version they started from, so a stale tab or second device cannot overwrite newer work. Usernames can be changed from the dashboard's Settings tab (with a live availability check). Each user keeps at most 40 files per kind; uploads never saved into the portfolio are removed after a day.
 - **Security.** Every change is checked against the signed-in user on the server; users' files live in their own storage folders and cleanup can never touch anyone else's. Same-origin checks, zod validation, URL sanitizing, file-type sniffing, rate limits and strict security headers (CSP, HSTS, frame denial).
@@ -45,6 +46,7 @@ Without Supabase settings the home page works, but nobody can sign up.
 | `SUPABASE_SERVICE_ROLE_KEY`                          | yes              | Secret key for portfolios, files and account deletion. Server-only.                      |
 | `NEXT_PUBLIC_SITE_URL`                               | recommended      | Public URL for email links, canonical links, sitemap and social cards (auto on Vercel).  |
 | `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`   | yes              | Sends sign-up and reset codes, and contact-form messages. Gmail needs an App Password.   |
+| `REPORT_EMAIL`                                       | no               | Where reports about profiles go. Without it, to `SMTP_USER`.                             |
 | `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | strongly advised | Shared rate limits across serverless instances. Otherwise limits are per instance.       |
 
 ## Supabase setup
