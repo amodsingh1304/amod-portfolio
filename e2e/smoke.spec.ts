@@ -50,6 +50,51 @@ test.describe('public pages', () => {
     await expect(page).toHaveURL(/\/portfolios\?category=engineer$/);
   });
 
+  test('published profiles can be searched', async ({ page }) => {
+    await page.goto('/portfolios');
+    const search = page.getByLabel('Search profiles');
+    const person = page.getByRole('link', { name: /@test-person/ });
+    const hidden = page.getByRole('link', { name: /@hidden-name/ });
+    await expect(hidden).toBeVisible();
+
+    // Results follow the typing, in any order and case.
+    await search.pressSequentially('PERSON tes');
+    await expect(hidden).toBeHidden();
+    await expect(person).toBeVisible();
+    await expect(page).toHaveURL(/\?q=PERSON\+tes$/);
+
+    // Works together with the category.
+    await page.getByLabel('Category').selectOption('Teacher');
+    await expect(page.getByText('No profiles found for “PERSON tes” in Teacher.')).toBeVisible();
+    await expect(page).toHaveURL(/q=PERSON\+tes&category=teacher$/);
+    await page.getByRole('link', { name: 'Show all profiles' }).click();
+    await expect(hidden).toBeVisible();
+    await expect(search).toHaveValue('');
+
+    // What an owner has hidden cannot be found, but their username and category can.
+    await search.fill('Secret');
+    await expect(page.getByText('No profiles found for “Secret”.')).toBeVisible();
+    await search.fill('teacher');
+    await expect(hidden).toBeVisible();
+    await expect(person).toBeHidden();
+
+    // Clearing the box while a search is still loading brings everyone back.
+    await page.route(/portfolios\?q=zz/, async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1500));
+      await route.continue().catch(() => undefined);
+    });
+    await search.fill('zz');
+    await page.waitForRequest(/portfolios\?q=zz/);
+    await search.fill('');
+    await expect(page).toHaveURL(/\/portfolios$/);
+    await expect(person).toBeVisible();
+    await expect(hidden).toBeVisible();
+
+    // Symbols that mean something to the database are harmless.
+    await page.goto(`/portfolios?q=${encodeURIComponent('test),(%*"')}`);
+    await expect(person).toBeVisible();
+  });
+
   test('on a phone, the side menu opens, closes and moves between pages', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/');

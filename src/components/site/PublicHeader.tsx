@@ -1,4 +1,7 @@
 import Link from 'next/link';
+import { Suspense } from 'react';
+import AccountLink, { DashboardLink } from '@/components/site/AccountLink';
+import LogoutButton from '@/components/site/LogoutButton';
 import Logo from '@/components/site/Logo';
 import { SideNavMenu, type SitePage } from '@/components/site/SideNav';
 import { display } from '@/lib/fonts';
@@ -19,20 +22,20 @@ export default async function PublicHeader({ current }: { current: SitePage }) {
           className={`${display.className} flex items-center gap-2 text-xl font-bold sm:text-2xl tracking-tight outline-pure`}
         >
           <Logo className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" />
-          {/* The narrowest phones have room for the symbol only. */}
-          <span className="max-[350px]:sr-only">Portfolio</span>
+          {/* Narrow phones have room for the symbol only, sooner when a name is shown beside it. */}
+          <span className={signedIn ? 'max-[430px]:sr-only' : 'max-[350px]:sr-only'}>Portfolio</span>
         </Link>
         <nav
           aria-label="Account"
           className="ml-auto flex items-center gap-1 whitespace-nowrap text-sm font-medium sm:gap-3 sm:text-[0.9375rem]"
         >
           {signedIn ? (
-            <Link
-              href="/dashboard"
-              className={`${pill} sheen bg-pure font-semibold text-amber-500 hover:bg-pure/90 sm:px-5`}
-            >
-              Dashboard
-            </Link>
+            <>
+              <Suspense fallback={<DashboardLink />}>
+                <AccountLink />
+              </Suspense>
+              <LogoutButton />
+            </>
           ) : (
             <>
               <Link

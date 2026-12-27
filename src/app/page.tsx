@@ -6,6 +6,7 @@ import PublicShell from '@/components/site/PublicShell';
 import { CATEGORIES } from '@/lib/content/categories';
 import { CATEGORY_IDS } from '@/lib/content/schema';
 import { display } from '@/lib/fonts';
+import { hasSessionCookie } from '@/lib/supabase/auth';
 
 export const metadata: Metadata = {
   title: 'Create your portfolio',
@@ -21,7 +22,8 @@ const PROFESSIONS: Profession[] = CATEGORY_IDS.filter((id) => id !== 'other').ma
   sections: CATEGORIES[id].sections,
 }));
 
-export default function HomePage() {
+export default async function HomePage() {
+  const signedIn = await hasSessionCookie();
   return (
     <PublicShell current="home">
       <main id="main" className="home-hero flex flex-1 items-center">
@@ -43,10 +45,10 @@ export default function HomePage() {
               anyone.
             </p>
             <Link
-              href="/signup"
+              href={signedIn ? '/dashboard' : '/signup'}
               className="rise mt-9 inline-block gloss sheen rounded-full px-8 py-4 text-lg font-semibold text-pure transition-[filter] duration-300 [--delay:650ms] hover:brightness-110"
             >
-              Create your portfolio
+              {signedIn ? 'Open my dashboard' : 'Create your portfolio'}
             </Link>
           </div>
           <LivePortfolio professions={PROFESSIONS} />
