@@ -51,6 +51,19 @@ export const BriefcaseIcon = (props: IconProps) => (
   </Icon>
 );
 
+export const GraduationIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M12 4 1 9l11 5 11-5-11-5zM5 11v5c0 1.5 3 3.5 7 3.5s7-2 7-3.5v-5M23 9v6" />
+  </Icon>
+);
+
+export const AwardIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <circle cx="12" cy="8" r="6" />
+    <path d="M8.5 13 7 22l5-3 5 3-1.5-9" />
+  </Icon>
+);
+
 export const DownloadIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M12 4v12m0 0l-5-5m5 5l5-5M5 20h14" />
@@ -79,5 +92,11 @@ export const EyeIcon = (props: IconProps) => (
 export const EyeOffIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M13.875 18.825A10.05 10.05 0 0 1 12 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 0 1 1.563-3.029m5.858.908a3 3 0 1 1 4.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532 3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0 1 12 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 0 1-4.132 5.411m0 0L21 21" />
+  </Icon>
+);
+
+export const UploadIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4" />
   </Icon>
 );

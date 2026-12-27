@@ -49,38 +49,37 @@ export async function sendContactMessage(to: string, message: ContactMessage): P
 }
 
 /** One emailed code. The code is digits only, so it needs no escaping. */
-async function sendCode(to: string, subject: string, intro: string, code: string, minutes: number) {
+async function sendCode(to: string, subject: string, intro: string, code: string) {
   const user = process.env.SMTP_USER || to;
-  const outro = "If this wasn't you, ignore this email. Nothing has changed.";
+  const outro = "If this wasn't you, ignore this email. Nothing will change.";
+  const expiry = 'It works once and expires in 1 hour. Only the newest code works.';
 
   await getTransporter(user).sendMail({
-    from: { name: 'Portfolio admin', address: user },
+    from: { name: 'Portfolio', address: user },
     to,
     subject: `${code} is your ${subject}`,
-    text: `${intro}\n\n${code}\n\nIt works once and expires in ${minutes} minutes.\n\n${outro}`,
+    text: `${intro}\n\n${code}\n\n${expiry}\n\n${outro}`,
     html:
       `<p>${intro}</p>` +
       `<p style="font-size:28px;font-weight:bold;letter-spacing:6px;font-family:monospace">${code}</p>` +
-      `<p>It works once and expires in ${minutes} minutes.</p><p>${outro}</p>`,
+      `<p>${expiry}</p><p>${outro}</p>`,
   });
 }
 
-export function sendPasswordResetCode(to: string, code: string, minutes: number): Promise<void> {
+export function sendSignupCodeEmail(to: string, code: string): Promise<void> {
   return sendCode(
     to,
-    'admin password reset code',
-    'Someone asked to reset the admin password for your portfolio. Enter this code on the reset page:',
+    'sign-up code',
+    'Welcome! To finish creating your portfolio account, enter this code on the sign-up page:',
     code,
-    minutes,
   );
 }
 
-export function sendRecoveryEmailCode(to: string, code: string, minutes: number): Promise<void> {
+export function sendResetCodeEmail(to: string, code: string): Promise<void> {
   return sendCode(
     to,
-    'recovery email confirmation code',
-    'To make this address the recovery email for your portfolio admin, enter this code on the Account page:',
+    'password reset code',
+    'Someone asked to reset the password for your portfolio account. Enter this code on the reset page:',
     code,
-    minutes,
   );
 }

@@ -1,68 +1,57 @@
 import type { Metadata } from 'next';
-import AboutSection from '@/components/sections/AboutSection';
-import ContactSection from '@/components/sections/ContactSection';
-import ExperienceSection from '@/components/sections/ExperienceSection';
-import ProjectsSection from '@/components/sections/ProjectsSection';
-import SiteFooter from '@/components/sections/SiteFooter';
-import SkillsSection from '@/components/sections/SkillsSection';
-import { DocumentViewerProvider } from '@/components/site/DocumentViewer';
-import RevealOnScroll from '@/components/site/RevealOnScroll';
-import SiteHeader from '@/components/site/SiteHeader';
-import { getPublishedContent } from '@/lib/content/store';
-import { initialsOf, navItemsOf, summaryOf, visibleResume } from '@/lib/content/view';
+import Link from 'next/link';
+import { Fragment, type CSSProperties } from 'react';
+import LivePortfolio, { type Profession } from '@/components/site/LivePortfolio';
+import PublicShell from '@/components/site/PublicShell';
+import { CATEGORIES } from '@/lib/content/categories';
+import { CATEGORY_IDS } from '@/lib/content/schema';
+import { display } from '@/lib/fonts';
 
-// Rendered on the server and cached. Saving in the admin panel refreshes it immediately;
-// this is only a safety net.
-export const revalidate = 3600;
+export const metadata: Metadata = {
+  title: 'Create your portfolio',
+  description:
+    'Portfolios for engineers, doctors, teachers, freelancers, students and more. Create your own and share one link.',
+  alternates: { canonical: '/' },
+};
 
-export async function generateMetadata(): Promise<Metadata> {
-  const content = await getPublishedContent();
-  const { name, title } = content.hero;
-  const pageTitle = [name, title].filter(Boolean).join(' — ') || 'Portfolio';
-  const description = summaryOf(content);
+const HEADLINE = 'Show your skills and experience to the world';
 
-  return {
-    title: pageTitle,
-    description,
-    alternates: { canonical: '/' },
-    openGraph: { type: 'profile', url: '/', title: pageTitle, description, siteName: name || undefined },
-    twitter: { card: 'summary_large_image', title: pageTitle, description },
-  };
-}
+const PROFESSIONS: Profession[] = CATEGORY_IDS.filter((id) => id !== 'other').map((id) => ({
+  label: CATEGORIES[id].label,
+  sections: CATEGORIES[id].sections,
+}));
 
-export default async function HomePage() {
-  const content = await getPublishedContent();
-  const { hero, about, skills, experience, projects, contact, settings } = content;
-  const resume = visibleResume(content);
-
+export default function HomePage() {
   return (
-    <DocumentViewerProvider>
-      <SiteHeader
-        name={hero.name}
-        showName={settings.hero.showName && Boolean(hero.name)}
-        logo={settings.hero.showLogo ? hero.logo || null : undefined}
-        initials={initialsOf(hero.name)}
-        navItems={navItemsOf(content)}
-        resume={resume && { title: 'Resume', ...resume }}
-      />
-
-      <main id="main" tabIndex={-1} className="min-h-screen bg-transparent text-slate-50 outline-none">
-        {settings.showHero && (
-          <AboutSection hero={hero} about={about} settings={settings.hero} resume={resume} />
-        )}
-        {settings.showSkills && (
-          <SkillsSection categories={skills.categories.filter((item) => item.visible)} />
-        )}
-        {settings.showExperience && <ExperienceSection items={experience.filter((item) => item.visible)} />}
-        {settings.showProjects && <ProjectsSection projects={projects.filter((item) => item.visible)} />}
-        {settings.showContact && <ContactSection contact={contact} settings={settings.contact} />}
+    <PublicShell current="home">
+      <main id="main" className="home-hero flex flex-1 items-center">
+        <div className="container-p grid w-full items-center gap-14 py-12 lg:grid-cols-[minmax(0,1fr)_25rem] lg:gap-16 lg:py-10">
+          <div>
+            <h1
+              className={`${display.className} text-5xl font-bold leading-none tracking-tight text-white sm:text-7xl min-[1400px]:text-[5.25rem]`}
+            >
+              {HEADLINE.split(' ').map((word, index) => (
+                <Fragment key={word}>
+                  <span className="rise-word">
+                    <span style={{ '--i': index } as CSSProperties}>{word}</span>
+                  </span>{' '}
+                </Fragment>
+              ))}
+            </h1>
+            <p className="rise mt-7 max-w-xl text-balance text-lg leading-relaxed text-stone-300 [--delay:500ms] md:text-xl">
+              Easily create your own profile to match your profession. Explain your work, and share it with
+              anyone.
+            </p>
+            <Link
+              href="/signup"
+              className="rise mt-9 inline-block gloss sheen rounded-full px-8 py-4 text-lg font-semibold text-pure transition-[filter] duration-300 [--delay:650ms] hover:brightness-110"
+            >
+              Create your portfolio
+            </Link>
+          </div>
+          <LivePortfolio professions={PROFESSIONS} />
+        </div>
       </main>
-
-      <SiteFooter name={hero.name} />
-      <RevealOnScroll />
-      <noscript>
-        <style>{'.reveal{opacity:1;transform:none}'}</style>
-      </noscript>
-    </DocumentViewerProvider>
+    </PublicShell>
   );
 }

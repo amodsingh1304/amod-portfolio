@@ -21,7 +21,7 @@ const FIELDS: {
     label: 'Email',
     type: 'email',
     maxLength: 254,
-    hint: 'Contact form messages are sent to this address. The server also needs SMTP_PASS.',
+    hint: 'Messages from your contact form are sent to this address.',
   },
   { key: 'location', setting: 'showLocation', label: 'Location', type: 'text', maxLength: 150 },
   {
@@ -47,37 +47,40 @@ export default function ContactEditor({ content, update }: EditorProps) {
 
   return (
     <div className="space-y-6">
-      <SectionTitle>Contact</SectionTitle>
-      <Panel>
+      <div className="flex flex-wrap items-center justify-between gap-x-8 gap-y-4">
+        <SectionTitle>Contact</SectionTitle>
         <Toggle
           label="Show contact section"
           checked={settings.showContact}
           onChange={(checked) => update((c) => ({ ...c, settings: { ...c.settings, showContact: checked } }))}
         />
-      </Panel>
-
-      {FIELDS.map(({ key, setting, label, ...field }) => (
-        <Panel key={key}>
-          <div className="space-y-4">
-            <Toggle
-              label={`Show ${label.replace(' URL', '').toLowerCase()}`}
-              checked={settings.contact[setting]}
-              onChange={(checked) =>
-                update((c) => ({
-                  ...c,
-                  settings: { ...c.settings, contact: { ...c.settings.contact, [setting]: checked } },
-                }))
-              }
-            />
+      </div>
+      <Panel>
+        <div className="space-y-6">
+          {FIELDS.map(({ key, setting, label, ...field }) => (
             <TextField
+              key={key}
               label={label}
               value={contact[key]}
               onChange={(value) => update((c) => ({ ...c, contact: { ...c.contact, [key]: value } }))}
+              aside={
+                <Toggle
+                  compact
+                  label={`Show ${label.replace(' URL', '')}`}
+                  checked={settings.contact[setting]}
+                  onChange={(checked) =>
+                    update((c) => ({
+                      ...c,
+                      settings: { ...c.settings, contact: { ...c.settings.contact, [setting]: checked } },
+                    }))
+                  }
+                />
+              }
               {...field}
             />
-          </div>
-        </Panel>
-      ))}
+          ))}
+        </div>
+      </Panel>
     </div>
   );
 }

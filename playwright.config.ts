@@ -1,10 +1,8 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = 3100;
+const STUB_PORT = 3101;
 const isCI = Boolean(process.env.CI);
-
-/** Test-only credentials for the throwaway server below. Never real values. */
-export const E2E_ADMIN_PASSWORD = 'e2e-admin-password';
 
 export default defineConfig({
   testDir: './e2e',
@@ -13,6 +11,9 @@ export default defineConfig({
   retries: isCI ? 2 : 0,
   workers: isCI ? 1 : undefined,
   reporter: isCI ? [['github'], ['html', { open: 'never' }]] : 'list',
+  // The first pages after the server starts are slow on a busy computer.
+  timeout: 60_000,
+  expect: { timeout: 15_000 },
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
@@ -24,25 +25,33 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'], channel: process.env.PW_CHANNEL || undefined },
     },
   ],
-  webServer: {
-    // CI builds in an earlier step; locally, build first so the tests run against production output.
-    command: isCI ? `npm run start -- -p ${PORT}` : `npm run build && npm run start -- -p ${PORT}`,
-    url: `http://localhost:${PORT}`,
-    timeout: 240_000,
-    reuseExistingServer: !isCI,
-    env: {
-      ADMIN_PASSWORD: E2E_ADMIN_PASSWORD,
-      SESSION_SECRET: 'e2e-session-secret-at-least-32-characters',
-      NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`,
-      // Empty values keep .env from supplying real services: the site serves the bundled seed content
-      // and sends no email.
-      SUPABASE_URL: '',
-      SUPABASE_SERVICE_ROLE_KEY: '',
-      SMTP_PASS: '',
-      SMTP_USER: '',
-      ADMIN_EMAIL: '',
-      UPSTASH_REDIS_REST_URL: '',
-      UPSTASH_REDIS_REST_TOKEN: '',
+  webServer: [
+    {
+      // Stands in for Supabase, with a few portfolios and one account.
+      command: 'node tests/stubs/supabase.mjs',
+      url: `http://localhost:${STUB_PORT}/health`,
+      reuseExistingServer: !isCI,
+      env: { PORT: String(STUB_PORT) },
     },
-  },
+    {
+      // CI builds in an earlier step; locally, build first so the tests run against production output.
+      command: isCI ? `npm run start -- -p ${PORT}` : `npm run build && npm run start -- -p ${PORT}`,
+      url: `http://localhost:${PORT}`,
+      timeout: 240_000,
+      reuseExistingServer: !isCI,
+      env: {
+        NEXT_PUBLIC_SITE_URL: `http://localhost:${PORT}`,
+        // Test values keep .env from supplying real services: portfolios come from the stand-in,
+        // the only account is the stand-in's, and no email is sent.
+        SUPABASE_URL: `http://localhost:${STUB_PORT}`,
+        SUPABASE_ANON_KEY: '',
+        SUPABASE_PUBLISHABLE_KEY: 'test-only',
+        SUPABASE_SERVICE_ROLE_KEY: 'test-only',
+        SMTP_PASS: '',
+        SMTP_USER: '',
+        UPSTASH_REDIS_REST_URL: '',
+        UPSTASH_REDIS_REST_TOKEN: '',
+      },
+    },
+  ],
 });

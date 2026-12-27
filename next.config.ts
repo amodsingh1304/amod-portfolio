@@ -41,11 +41,20 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  async redirects() {
+    // Addresses from the single-owner version of the site.
+    return [
+      { source: '/admin/login', destination: '/login', permanent: true },
+      { source: '/admin/forgot-password', destination: '/forgot-password', permanent: true },
+      { source: '/admin/:path*', destination: '/dashboard', permanent: true },
+      { source: '/admin', destination: '/dashboard', permanent: true },
+    ];
+  },
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
       {
-        source: '/admin/:path*',
+        source: '/(dashboard|login|signup|forgot-password|auth)/:path*',
         headers: [
           { key: 'X-Robots-Tag', value: 'noindex, nofollow' },
           { key: 'Cache-Control', value: 'no-store' },

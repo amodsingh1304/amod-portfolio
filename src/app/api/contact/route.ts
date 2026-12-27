@@ -1,8 +1,8 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { contactMessageSchema } from '@/lib/contact';
-import { readContent } from '@/lib/content/store';
 import { HttpError, NO_STORE, isSameOrigin, jsonError, readJson, tooManyRequests } from '@/lib/http';
 import { isMailConfigured, sendContactMessage } from '@/lib/mailer';
+import { getOwnerEmail, getPublishedPortfolio } from '@/lib/portfolios';
 import { clientIp, rateLimit } from '@/lib/rateLimit';
 
 const UNAVAILABLE = 'The contact form is unavailable right now. Please reach out by email or LinkedIn.';
@@ -23,18 +23,30 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ success: true }, { headers: NO_STORE });
   }
 
+  // Which portfolio's owner the message is for. Their address never reaches the browser.
+  const username = (body as { username?: unknown } | null)?.username;
+  if (typeof username !== 'string' || !username) return jsonError('Unknown portfolio', 400);
+
   const parsed = contactMessageSchema.safeParse(body);
   if (!parsed.success) return jsonError(parsed.error.issues[0]?.message ?? 'Invalid message', 400);
 
-  const limit = await rateLimit(`contact:${clientIp(request)}`, 5, 60 * 60 * 1000);
-  if (limit.limited) return tooManyRequests('Too many messages. Please try again later.', limit);
+  // Per visitor, and per portfolio, so one inbox cannot be flooded from many addresses.
+  for (const [key, max] of [
+    [`contact:${clientIp(request)}`, 5] as const,
+    [`contact-to:${username}`, 30] as const,
+  ]) {
+    const limit = await rateLimit(key, max, 60 * 60 * 1000);
+    if (limit.limited) return tooManyRequests('Too many messages. Please try again later.', limit);
+  }
 
   try {
-    const recipient = (await readContent()).contact.email;
-    if (!recipient || !isMailConfigured()) {
-      console.error('Contact form is not configured: set a contact email in admin and SMTP_PASS.');
+    const portfolio = await getPublishedPortfolio(username);
+    if (!portfolio?.content.settings.showContact || !isMailConfigured()) {
+      if (portfolio) console.error(`Contact form for "${username}" is unavailable: needs SMTP settings.`);
       return jsonError(UNAVAILABLE, 503);
     }
+    const recipient = await getOwnerEmail(portfolio.userId);
+    if (!recipient) return jsonError(UNAVAILABLE, 503);
 
     await sendContactMessage(recipient, parsed.data);
     return NextResponse.json({ success: true }, { headers: NO_STORE });

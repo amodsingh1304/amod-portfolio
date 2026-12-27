@@ -5,12 +5,14 @@ import type { PortfolioContent } from '@/lib/content/schema';
 type Props = {
   contact: PortfolioContent['contact'];
   settings: PortfolioContent['settings']['contact'];
+  /** Whose inbox the contact form sends to. */
+  username: string;
 };
 
 const socialLink =
   'card-shine inline-flex items-center justify-center rounded-xl border bg-surface/80 px-8 py-3 font-medium transition-all duration-300 hover:bg-surface-hover';
 
-export default function ContactSection({ contact, settings }: Props) {
+export default function ContactSection({ contact, settings, username }: Props) {
   const github = settings.showGithub && contact.github;
   const linkedin = settings.showLinkedin && contact.linkedin;
   const location = settings.showLocation && contact.location;
@@ -58,7 +60,10 @@ export default function ContactSection({ contact, settings }: Props) {
           </div>
           <div className="reveal w-full">
             {/* Only pass the address to the browser when it is meant to be shown. */}
-            <ContactForm email={settings.showEmail && contact.email ? contact.email : null} />
+            <ContactForm
+              email={settings.showEmail && contact.email ? contact.email : null}
+              username={username}
+            />
           </div>
         </div>
       </div>

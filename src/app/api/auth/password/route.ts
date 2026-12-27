@@ -1,35 +1,43 @@
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { NextResponse, type NextRequest } from 'next/server';
-import {
-  changeAdminPassword,
-  credentialErrorResponse,
-  hasAdminSession,
-  setSessionCookie,
-  verifyAdminPassword,
-} from '@/lib/auth/admin';
-import { HttpError, NO_STORE, isSameOrigin, jsonError, readJson, tooManyRequests } from '@/lib/http';
+import { authErrorResponse, errorResponse, readBody, requireUser } from '@/lib/authApi';
+import { NO_STORE, isSameOrigin, jsonError, tooManyRequests } from '@/lib/http';
 import { passwordProblem } from '@/lib/passwordPolicy';
-import { clientIp, rateLimit } from '@/lib/rateLimit';
+import { rateLimit } from '@/lib/rateLimit';
+import { createAuthClient } from '@/lib/supabase/auth';
 
-/** Changes the admin password. Needs a current session and the current password. */
+const RECOVERY_WINDOW_SECONDS = 15 * 60;
+
+/** True when this session was started from a password reset email in the last few minutes. */
+async function recentlyRecovered(supabase: SupabaseClient): Promise<boolean> {
+  const { data } = await supabase.auth.getClaims();
+  const amr: unknown = data?.claims?.amr;
+  if (!Array.isArray(amr)) return false;
+  const cutoff = Date.now() / 1000 - RECOVERY_WINDOW_SECONDS;
+  return amr.some(
+    (entry) =>
+      typeof entry === 'object' &&
+      entry !== null &&
+      ['recovery', 'otp'].includes((entry as { method?: string }).method ?? '') &&
+      Number((entry as { timestamp?: number }).timestamp) >= cutoff,
+  );
+}
+
+/**
+ * Changes the signed-in user's password after checking the current one. Right after following a
+ * reset email link the current password is not needed (that is the point of resetting it).
+ */
 export async function POST(request: NextRequest) {
   if (!isSameOrigin(request)) return jsonError('Forbidden', 403);
-  if (!(await hasAdminSession(request.cookies))) return jsonError('Unauthorized', 401);
+  const user = await requireUser();
+  if (user instanceof NextResponse) return user;
 
-  const limit = await rateLimit(`password:${clientIp(request)}`, 5, 15 * 60 * 1000);
+  const limit = await rateLimit(`password:${user.id}`, 5, 15 * 60 * 1000);
   if (limit.limited) return tooManyRequests('Too many attempts. Try again later.', limit);
 
-  let body: { currentPassword?: unknown; newPassword?: unknown };
-  try {
-    body = ((await readJson(request, 2048)) ?? {}) as typeof body;
-  } catch (error) {
-    if (error instanceof HttpError) return jsonError(error.message, error.status);
-    throw error;
-  }
-
+  const body = await readBody<{ currentPassword: unknown; newPassword: unknown }>(request);
+  if (body instanceof NextResponse) return body;
   const { currentPassword, newPassword } = body;
-  if (typeof currentPassword !== 'string' || !currentPassword) {
-    return jsonError('Enter your current password', 400);
-  }
   const problem = passwordProblem(newPassword);
   if (problem) return jsonError(problem, 400);
   if (newPassword === currentPassword) {
@@ -37,16 +45,23 @@ export async function POST(request: NextRequest) {
   }
 
   try {
-    if (!(await verifyAdminPassword(currentPassword))) {
-      return jsonError('Your current password is incorrect', 400);
+    const supabase = await createAuthClient();
+    if (typeof currentPassword === 'string' && currentPassword) {
+      const check = await supabase.auth.signInWithPassword({ email: user.email!, password: currentPassword });
+      if (check.error) {
+        if (check.error.code === 'invalid_credentials') {
+          return jsonError('Your current password is incorrect', 400);
+        }
+        return authErrorResponse(check.error);
+      }
+    } else if (!(await recentlyRecovered(supabase))) {
+      return jsonError('Enter your current password', 400);
     }
-    await changeAdminPassword(newPassword as string);
+    const { error } = await supabase.auth.updateUser({ password: newPassword as string });
+    if (error) return authErrorResponse(error);
+    await supabase.auth.signOut({ scope: 'others' });
+    return NextResponse.json({ success: true }, { headers: NO_STORE });
   } catch (error) {
-    return credentialErrorResponse(error);
+    return errorResponse(error);
   }
-
-  // The change ended every session, this one included; keep this browser signed in.
-  const response = NextResponse.json({ success: true }, { headers: NO_STORE });
-  setSessionCookie(response, request);
-  return response;
 }

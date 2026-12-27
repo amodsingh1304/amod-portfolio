@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { OpenDocumentButton, type ViewableDocument } from '@/components/site/DocumentViewer';
 import ImageLightbox from '@/components/site/ImageLightbox';
-import { accentAt, gradientButton, outlineButton } from '@/components/site/styles';
+import { accentAt, gradientButton } from '@/components/site/styles';
 import { CloseIcon, MenuIcon } from '@/components/ui/icons';
 import type { NavItem } from '@/lib/content/view';
 
@@ -40,52 +40,58 @@ function useActiveSection(ids: string[]): string {
   return active;
 }
 
+/**
+ * How wide the window must be for the links to fit in the bar; below that they go in the menu.
+ * People choose their own sections, so this depends on how many there are and how long the names.
+ */
+const LAYOUTS = [
+  { fits: 380, minWidth: 768, bar: 'hidden md:flex', menu: 'md:hidden' },
+  { fits: 600, minWidth: 1024, bar: 'hidden lg:flex', menu: 'lg:hidden' },
+  { fits: 820, minWidth: 1280, bar: 'hidden xl:flex', menu: 'xl:hidden' },
+  { fits: Infinity, minWidth: Infinity, bar: 'hidden', menu: '' },
+] as const;
+
+function layoutFor(items: NavItem[]) {
+  const width = items.reduce((total, item) => total + item.label.length * 8 + 28, 0);
+  return LAYOUTS.find(({ fits }) => width <= fits)!;
+}
+
 export default function SiteHeader({ name, showName, logo, initials, navItems, resume }: Props) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [photoOpen, setPhotoOpen] = useState(false);
   const [sectionIds] = useState(() => navItems.map((item) => item.id));
   const activeSection = useActiveSection(sectionIds);
+  const layout = layoutFor(navItems);
   const closePhoto = useCallback(() => setPhotoOpen(false), []);
   const closeMenu = useCallback(() => setMenuOpen(false), []);
 
   useEffect(() => {
     if (!menuOpen) return;
     const onKeyDown = (event: KeyboardEvent) => event.key === 'Escape' && closeMenu();
-    const onResize = () => window.innerWidth >= 768 && closeMenu();
+    const onResize = () => window.innerWidth >= layout.minWidth && closeMenu();
     document.addEventListener('keydown', onKeyDown);
     window.addEventListener('resize', onResize);
     return () => {
       document.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('resize', onResize);
     };
-  }, [menuOpen, closeMenu]);
+  }, [menuOpen, closeMenu, layout.minWidth]);
 
   const linkClass = (id: string, index: number) => {
     const accent = accentAt(index);
     return activeSection === id ? accent.text : `text-slate-400 ${accent.hover}`;
   };
 
-  const actions = (className = '') => (
-    <>
-      {resume && (
-        <OpenDocumentButton document={resume} className={`${outlineButton} ${className}`}>
-          Resume
-        </OpenDocumentButton>
-      )}
-      <a
-        href="/admin/login"
-        target="_blank"
-        rel="noopener noreferrer"
-        className={`${gradientButton} ${className}`}
-      >
-        Admin
-      </a>
-    </>
-  );
+  const actions = (className = '') =>
+    resume && (
+      <OpenDocumentButton document={resume} className={`${gradientButton} ${className}`}>
+        Resume
+      </OpenDocumentButton>
+    );
 
   return (
     <>
-      <header className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-canvas/85 shadow-lg shadow-black/30 backdrop-blur-sm">
+      <header className="fixed inset-x-0 top-0 z-50 border-b border-white/10 bg-canvas/85 shadow-lg shadow-shade/30 backdrop-blur-sm">
         <div className="absolute inset-x-0 bottom-0 h-px bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500" />
         <div className="container-p relative">
           <nav aria-label="Main" className="flex h-16 items-center justify-between gap-4 md:h-20">
@@ -109,7 +115,7 @@ export default function SiteHeader({ name, showName, logo, initials, navItems, r
                 ) : (
                   <span
                     aria-hidden="true"
-                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500 text-sm font-bold text-white shadow-lg shadow-amber-500/20 md:h-12 md:w-12 md:text-base"
+                    className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 via-orange-500 to-rose-500 text-sm font-bold text-pure shadow-lg shadow-amber-500/20 md:h-12 md:w-12 md:text-base"
                   >
                     {initials}
                   </span>
@@ -125,8 +131,8 @@ export default function SiteHeader({ name, showName, logo, initials, navItems, r
               )}
             </div>
 
-            <div className="hidden items-center gap-8 md:flex">
-              <ul className="flex items-center gap-8 text-sm font-medium">
+            <div className={`items-center gap-7 ${layout.bar}`}>
+              <ul className="flex items-center gap-7 whitespace-nowrap text-sm font-medium">
                 {navItems.map((item, index) => (
                   <li key={item.id}>
                     <a
@@ -147,8 +153,8 @@ export default function SiteHeader({ name, showName, logo, initials, navItems, r
               {actions()}
             </div>
 
-            {/* Phones get just the menu button; the buttons move into the menu so the name has room. */}
-            <div className="flex shrink-0 items-center gap-3 md:hidden">
+            {/* Small screens get just the menu button; the buttons move into the menu so the name has room. */}
+            <div className={`flex shrink-0 items-center gap-3 ${layout.menu}`}>
               <div className="hidden items-center gap-3 sm:flex">{actions()}</div>
               <button
                 type="button"
@@ -168,7 +174,7 @@ export default function SiteHeader({ name, showName, logo, initials, navItems, r
       {menuOpen && (
         <div
           id="mobile-menu"
-          className="fixed inset-x-0 top-16 z-40 border-b border-white/10 bg-canvas/95 px-4 pb-5 pt-2 shadow-xl shadow-black/40 backdrop-blur-sm md:hidden"
+          className={`fixed inset-x-0 top-16 z-40 max-h-[calc(100dvh-4rem)] overflow-y-auto border-b border-white/10 bg-canvas/95 px-4 pb-5 pt-2 shadow-xl shadow-shade/40 backdrop-blur-sm md:top-20 md:max-h-[calc(100dvh-5rem)] ${layout.menu}`}
         >
           <ul className="flex flex-col text-base font-medium">
             {navItems.map((item, index) => (
@@ -189,9 +195,11 @@ export default function SiteHeader({ name, showName, logo, initials, navItems, r
               </li>
             ))}
           </ul>
-          <div className="mt-3 grid grid-cols-2 gap-3 border-t border-white/10 pt-4 sm:hidden">
-            {actions('py-2.5 text-center')}
-          </div>
+          {resume && (
+            <div className="mt-3 grid border-t border-white/10 pt-4 sm:hidden">
+              {actions('py-2.5 text-center')}
+            </div>
+          )}
         </div>
       )}
 

@@ -1,7 +1,7 @@
 -- Database and storage setup for the portfolio. Safe to run more than once
 -- (Supabase dashboard → SQL Editor → paste → Run).
 
--- Content: row 1 holds the whole portfolio as JSON; row 2 holds the admin credentials.
+-- Legacy single-owner content (row 1). Kept so it can be copied into a user's portfolio below.
 create table if not exists public.portfolio_content (
   id integer primary key,
   data jsonb not null,
@@ -42,9 +42,33 @@ on conflict (id) do update
       file_size_limit = excluded.file_size_limit,
       allowed_mime_types = excluded.allowed_mime_types;
 
--- Admin credentials (saved password hash, pending reset token, recovery email)
--- are kept in portfolio_content row 2 as JSON, so they need no table of their own.
--- Locked out? Delete row 2 (Table Editor → portfolio_content) to go back to ADMIN_PASSWORD.
+-- Portfolios: one per user account (Supabase Auth). `data` is the same JSON as
+-- portfolio_content row 1. Only the server (service-role key) reads or writes;
+-- it checks that each change comes from the portfolio's owner.
+create table if not exists public.portfolios (
+  user_id uuid primary key references auth.users (id) on delete cascade,
+  username text not null unique,
+  data jsonb not null,
+  published boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint portfolios_username_format check (username ~ '^[a-z0-9][a-z0-9-]{1,28}[a-z0-9]$')
+);
+
+drop trigger if exists portfolios_touch on public.portfolios;
+create trigger portfolios_touch
+  before update on public.portfolios
+  for each row execute function public.touch_updated_at();
+
+create index if not exists portfolios_published_idx on public.portfolios (published) where published;
+
+alter table public.portfolios enable row level security;
+
+-- Moving the single-owner site over: after signing up and choosing a username,
+-- copy the old content into your portfolio (replace 'your-username'):
+--   update public.portfolios
+--     set data = (select data from public.portfolio_content where id = 1), published = true
+--     where username = 'your-username';
 
 -- Make the API see the new table right away.
 notify pgrst, 'reload schema';

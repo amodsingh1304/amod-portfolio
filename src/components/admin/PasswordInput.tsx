@@ -79,7 +79,7 @@ export default function PasswordInput({
   );
 }
 
-/** "New password" and "Confirm new password", with the length rule as a hint. */
+/** "New password" and "Confirm new password" (or "Password" when signing up), with the length rule as a hint. */
 export function NewPasswordFields({
   password,
   confirmation,
@@ -87,6 +87,7 @@ export function NewPasswordFields({
   onConfirmationChange,
   autoFocus,
   describedBy,
+  signup = false,
 }: {
   password: string;
   confirmation: string;
@@ -94,12 +95,14 @@ export function NewPasswordFields({
   onConfirmationChange: (value: string) => void;
   autoFocus?: boolean;
   describedBy?: string;
+  /** Labels for choosing a first password rather than replacing one. */
+  signup?: boolean;
 }) {
   return (
     <>
       <PasswordInput
         id="new-password"
-        label="New password"
+        label={signup ? 'Password' : 'New password'}
         value={password}
         onChange={onPasswordChange}
         autoComplete="new-password"
@@ -110,7 +113,7 @@ export function NewPasswordFields({
       />
       <PasswordInput
         id="confirm-password"
-        label="Confirm new password"
+        label={signup ? 'Confirm password' : 'Confirm new password'}
         value={confirmation}
         onChange={onConfirmationChange}
         autoComplete="new-password"
