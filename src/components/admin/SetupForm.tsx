@@ -10,10 +10,18 @@ import { CATEGORIES } from '@/lib/content/categories';
 import { CATEGORY_IDS, type Category } from '@/lib/content/schema';
 import { usernameProblem } from '@/lib/username';
 
-/** First visit to the dashboard: enter a name, pick a category and choose the address. */
-export default function SetupForm({ suggested }: { suggested: string }) {
+type Props = {
+  /** The username chosen at sign-up, if any. */
+  initialUsername: string;
+  /** Whether that one cannot be used, so another is needed. */
+  askUsername: boolean;
+};
+
+/** First visit to the dashboard: enter a name and pick a category. */
+export default function SetupForm({ initialUsername, askUsername }: Props) {
   const router = useRouter();
-  const [username, setUsername] = useState(suggested);
+  const [username, setUsername] = useState(initialUsername);
+  const [showUsername, setShowUsername] = useState(askUsername);
   const [name, setName] = useState('');
   const [category, setCategory] = useState<Category | null>(null);
   const [title, setTitle] = useState('');
@@ -39,6 +47,8 @@ export default function SetupForm({ suggested }: { suggested: string }) {
     });
     setBusy(false);
     if (result.status === 401) return router.replace('/login');
+    // Someone took the username a moment ago: let them choose another.
+    if (result.status === 409) setShowUsername(true);
     if (!result.ok) return setError(result.error);
     router.refresh();
   }
@@ -115,7 +125,9 @@ export default function SetupForm({ suggested }: { suggested: string }) {
           onChange={setTitle}
         />
       )}
-      <UsernameInput value={username} onChange={setUsername} checkAvailability describedBy={errorId} />
+      {showUsername && (
+        <UsernameInput value={username} onChange={setUsername} checkAvailability describedBy={errorId} />
+      )}
       {error && (
         <FormAlert tone="error" id={errorId}>
           {error}

@@ -43,26 +43,35 @@ const rows = [
   }),
 ];
 
-const user = {
-  id: 'owner',
+const account = (id, username) => ({
+  id,
   aud: 'authenticated',
   role: 'authenticated',
-  email: 'owner@example.com',
+  email: `${id}@example.com`,
   email_confirmed_at: '2026-01-01T00:00:00Z',
   app_metadata: {},
-  user_metadata: {},
+  user_metadata: { username },
   created_at: '2026-01-01T00:00:00Z',
-};
+});
+// The last two have signed up but not made their portfolio yet; one's username is taken by now.
+const users = [account('owner', 'owner'), account('newcomer', 'new-person'), account('late', 'test-person')];
 const PASSWORD = 'owner test password';
 
 const encode = (value) => Buffer.from(JSON.stringify(value)).toString('base64url');
-function session() {
+function session(user) {
   const expires_at = Math.floor(Date.now() / 1000) + 3600;
   const access_token = `${encode({ alg: 'HS256', typ: 'JWT' })}.${encode({ sub: user.id, exp: expires_at })}.c2lnbmF0dXJl`;
   return { access_token, refresh_token: 'refresh', token_type: 'bearer', expires_in: 3600, expires_at, user };
 }
 
 let broken = false;
+
+/** Who is asking, from the token `session` made. */
+function userOf(request) {
+  const payload = request.headers.authorization?.split('.')[1] ?? '';
+  const { sub } = JSON.parse(Buffer.from(payload, 'base64url').toString() || '{}');
+  return users.find(({ id }) => id === sub);
+}
 
 async function bodyOf(request) {
   let text = '';
@@ -100,14 +109,22 @@ createServer(async (request, response) => {
 
   if (route === 'POST /auth/v1/token') {
     const { email, password } = await bodyOf(request);
-    if (email === user.email && password === PASSWORD) return send(200, session());
+    const user = users.find((entry) => entry.email === email);
+    if (user && password === PASSWORD) return send(200, session(user));
     return send(400, { error_code: 'invalid_credentials', msg: 'Invalid login credentials' });
   }
-  if (route === 'GET /auth/v1/user') return send(200, user);
-  if (route === 'PUT /auth/v1/user') return send(200, user);
+  if (['GET /auth/v1/user', 'PUT /auth/v1/user'].includes(route)) {
+    const user = userOf(request);
+    return user ? send(200, user) : send(401, { error_code: 'bad_jwt', msg: 'Invalid token' });
+  }
   if (route === 'POST /auth/v1/logout') return send(204);
   if (route.startsWith('POST /storage/v1/object/list/')) return send(200, []);
 
+  if (route === 'POST /rest/v1/portfolios') {
+    const { user_id, username, published, data } = await bodyOf(request);
+    rows.push(row(user_id, username, published, data));
+    return send(201, rows.at(-1));
+  }
   if (url.pathname === '/rest/v1/portfolios' && ['GET', 'HEAD', 'PATCH'].includes(request.method)) {
     if (broken) return send(500, { message: 'The database is broken' });
     const found = matching(url.searchParams);

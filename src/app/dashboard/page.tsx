@@ -3,10 +3,10 @@ import { redirect } from 'next/navigation';
 import AdminDashboard from '@/components/admin/AdminDashboard';
 import AuthCard from '@/components/admin/AuthCard';
 import SetupForm from '@/components/admin/SetupForm';
-import { getOwnPortfolio, type Portfolio } from '@/lib/portfolios';
+import { getOwnPortfolio, isUsernameTaken, type Portfolio } from '@/lib/portfolios';
 import { getSupabase } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/supabase/auth';
-import { normalizeUsername } from '@/lib/username';
+import { isUsername, normalizeUsername } from '@/lib/username';
 
 export const metadata: Metadata = { title: 'Dashboard', robots: { index: false } };
 
@@ -34,10 +34,14 @@ export default async function DashboardPage({ searchParams }: PageProps<'/dashbo
   }
 
   if (!portfolio) {
-    const suggested = typeof user.user_metadata?.username === 'string' ? user.user_metadata.username : '';
+    const chosen = user.user_metadata?.username;
+    const username = typeof chosen === 'string' ? normalizeUsername(chosen) : '';
+    // Chosen at sign-up, so not asked for again, unless someone else has taken it since. If that
+    // cannot be checked now, creating the portfolio checks it anyway.
+    const free = isUsername(username) && !(await isUsernameTaken(username).catch(() => false));
     return (
       <AuthCard title="Create your portfolio" wide>
-        <SetupForm suggested={normalizeUsername(suggested)} />
+        <SetupForm initialUsername={username} askUsername={!free} />
       </AuthCard>
     );
   }
