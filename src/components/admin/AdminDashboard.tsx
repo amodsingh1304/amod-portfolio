@@ -41,7 +41,7 @@ import type { UploadKind } from '@/lib/uploads';
 type Tab = { id: string; label: string; icon: TabIconName; render: (props: EditorProps) => ReactNode };
 
 /** Fixed tabs around one tab per section, in the order visitors see them. */
-function tabsFor(content: PortfolioContent, settings: ReactNode): Tab[] {
+function tabsFor(content: PortfolioContent, email: string, settings: ReactNode): Tab[] {
   return [
     {
       id: 'sections',
@@ -58,7 +58,12 @@ function tabsFor(content: PortfolioContent, settings: ReactNode): Tab[] {
       render: (props: EditorProps) => <SectionEditor key={section.id} {...props} section={section} />,
     })),
     { id: 'resume', label: 'Resume', icon: 'resume', render: (props) => <ResumeEditor {...props} /> },
-    { id: 'contact', label: 'Contact', icon: 'contact', render: (props) => <ContactEditor {...props} /> },
+    {
+      id: 'contact',
+      label: 'Contact',
+      icon: 'contact',
+      render: (props) => <ContactEditor {...props} loginEmail={email} />,
+    },
     { id: 'settings', label: 'Settings', icon: 'settings', render: () => settings },
   ];
 }
@@ -254,6 +259,7 @@ export default function AdminDashboard({
 
   const tabs = tabsFor(
     content,
+    email,
     <SettingsPanel
       email={email}
       username={username}

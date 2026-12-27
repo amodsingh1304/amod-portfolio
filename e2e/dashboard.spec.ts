@@ -301,3 +301,13 @@ test('"Try again" on the error page loads the page again', async ({ page, reques
   await page.getByRole('button', { name: 'Try again' }).click();
   await expect(page.getByText('Preview of your saved portfolio')).toBeVisible();
 });
+
+test('the contact tab says which address gets the messages', async ({ page }) => {
+  await openDashboard(page);
+  await openTab(page, 'Contact');
+  const note = page.getByText('Messages from your contact form go to owner@example.com, your login email.');
+  await expect(note).toBeVisible();
+  // The address shown on the page is a separate thing.
+  await page.getByLabel('Email', { exact: true }).fill('shown@example.com');
+  await expect(note).toBeVisible();
+});

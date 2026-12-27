@@ -21,7 +21,7 @@ const FIELDS: {
     label: 'Email',
     type: 'email',
     maxLength: 254,
-    hint: 'Messages from your contact form are sent to this address.',
+    hint: 'Only shown on your page. It does not change where messages go.',
   },
   { key: 'location', setting: 'showLocation', label: 'Location', type: 'text', maxLength: 150 },
   {
@@ -42,7 +42,12 @@ const FIELDS: {
   },
 ];
 
-export default function ContactEditor({ content, update }: EditorProps) {
+type Props = EditorProps & {
+  /** The address the owner logs in with, which is where contact-form messages go. */
+  loginEmail: string;
+};
+
+export default function ContactEditor({ content, update, loginEmail }: Props) {
   const { contact, settings } = content;
 
   return (
@@ -55,6 +60,10 @@ export default function ContactEditor({ content, update }: EditorProps) {
           onChange={(checked) => update((c) => ({ ...c, settings: { ...c.settings, showContact: checked } }))}
         />
       </div>
+      <p className="break-words text-slate-300">
+        Messages from your contact form go to{' '}
+        <span className="font-semibold text-slate-100">{loginEmail}</span>, your login email.
+      </p>
       <Panel>
         <div className="space-y-6">
           {FIELDS.map(({ key, setting, label, ...field }) => (
