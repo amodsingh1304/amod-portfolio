@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { OpenDocumentButton, type ViewableDocument } from '@/components/site/DocumentViewer';
 import ImageLightbox from '@/components/site/ImageLightbox';
 import { accentAt, gradientButton } from '@/components/site/styles';
+import { useActiveSection } from '@/components/site/useActiveSection';
 import { CloseIcon, MenuIcon } from '@/components/ui/icons';
 import type { NavItem } from '@/lib/content/view';
 
@@ -16,29 +17,6 @@ type Props = {
   navItems: NavItem[];
   resume: ViewableDocument | null;
 };
-
-function useActiveSection(ids: string[]): string {
-  const [active, setActive] = useState('');
-
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter((entry) => entry.isIntersecting);
-        if (visible.length === 0) return;
-        const best = visible.reduce((a, b) => (a.intersectionRatio > b.intersectionRatio ? a : b));
-        setActive(best.target.id);
-      },
-      { threshold: 0, rootMargin: '-45% 0px -45% 0px' },
-    );
-    for (const id of ids) {
-      const section = document.getElementById(id);
-      if (section) observer.observe(section);
-    }
-    return () => observer.disconnect();
-  }, [ids]);
-
-  return active;
-}
 
 /**
  * How wide the window must be for the links to fit in the bar; below that they go in the menu.

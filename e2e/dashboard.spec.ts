@@ -102,6 +102,46 @@ test('a theme can be chosen, saved and previewed', async ({ page }) => {
   await expect(page.locator('[data-theme="ocean"]')).toBeVisible();
 });
 
+test('a page design can be chosen, and shows the same content in its own way', async ({ page }) => {
+  await openDashboard(page);
+  await openTab(page, 'About');
+  await page.getByLabel('Headline', { exact: true }).fill('Seen in every design');
+  await page.getByLabel('Content', { exact: true }).fill(`${'A long introduction. '.repeat(200)}The end.`);
+  const sections = page.getByRole('navigation', { name: 'Sections' });
+  const menu = page.getByRole('navigation', { name: 'Main' });
+
+  for (const [label, id] of [
+    ['Side profile', 'side'],
+    ['Spotlight', 'spotlight'],
+    ['Classic', 'classic'],
+  ] as const) {
+    await page.setViewportSize({ width: 1400, height: 800 });
+    await openTab(page, 'Design');
+    await page.getByRole('radio', { name: label, exact: true }).check();
+    await save(page).click();
+    await expect(page.getByText('Changes saved.')).toBeVisible();
+    await page.goto('/dashboard/preview');
+    await expect(page.locator(`[data-design="${id}"]`)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(page.getByText('Seen in every design')).toBeVisible();
+    // A long introduction scrolls in place.
+    const text = page.getByRole('region', { name: 'Introduction' });
+    await text.focus();
+    await page.keyboard.press('End');
+    await expect.poll(() => text.evaluate((box) => box.scrollTop)).toBeGreaterThan(0);
+    // One menu at a time: at the side on a wide window, on top everywhere else.
+    await expect(sections).toBeVisible({ visible: id === 'side' });
+    await expect(menu).toBeVisible({ visible: id !== 'side' });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(sections).toBeHidden();
+    await expect(menu).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    // The portfolio's own bar does not cover the way back.
+    await page.getByRole('link', { name: 'Back to dashboard' }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+  }
+});
+
 test('a large photo is made small before it is uploaded', async ({ page }) => {
   await openDashboard(page);
   await openTab(page, 'About');
