@@ -26,6 +26,28 @@ test.describe('public pages', () => {
     await expect(page.getByRole('link', { name: /Make your own portfolio/ })).toBeVisible();
   });
 
+  test('the about page explains the site', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('link', { name: 'See how it works' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'How it works' })).toBeVisible();
+    const side = page.getByRole('navigation', { name: 'Main' });
+    await expect(side.getByRole('link', { name: 'How it works' })).toHaveAttribute('aria-current', 'page');
+    await expect(side.getByRole('link').last()).toHaveText('How it works');
+
+    // Answers open on click, one at a time.
+    const free = page.getByText('Creating and publishing your portfolio is free.');
+    const coding = page.getByText('You fill in simple boxes');
+    await expect(free).toBeHidden();
+    await page.getByText('Is it free?').click();
+    await expect(free).toBeVisible();
+    await page.getByText('Do I need to know coding?').click();
+    await expect(coding).toBeVisible();
+    await expect(free).toBeHidden();
+
+    await page.getByRole('link', { name: 'Create your portfolio' }).click();
+    await expect(page).toHaveURL(/\/signup$/);
+  });
+
   test('published profiles can be filtered and opened', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('link', { name: 'Published profiles' }).click();
@@ -127,6 +149,7 @@ test.describe('public pages', () => {
       '/login',
       '/signup',
       '/forgot-password',
+      '/about',
       '/privacy',
       '/delete-account',
       '/report',

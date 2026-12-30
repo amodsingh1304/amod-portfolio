@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { Fragment, type CSSProperties } from 'react';
 import LivePortfolio, { type Profession } from '@/components/site/LivePortfolio';
 import PublicShell from '@/components/site/PublicShell';
+import StartLink from '@/components/site/StartLink';
 import { CATEGORIES } from '@/lib/content/categories';
 import { CATEGORY_IDS } from '@/lib/content/schema';
 import { display } from '@/lib/fonts';
@@ -44,12 +45,12 @@ export default async function HomePage() {
               Easily create your own profile to match your profession. Explain your work, and share it with
               anyone.
             </p>
-            <Link
-              href={signedIn ? '/dashboard' : '/signup'}
-              className="rise mt-9 inline-block gloss sheen rounded-full px-8 py-4 text-lg font-semibold text-pure transition-[filter] duration-300 [--delay:650ms] hover:brightness-110"
-            >
-              {signedIn ? 'Open my dashboard' : 'Create your portfolio'}
-            </Link>
+            <div className="rise mt-9 flex flex-wrap items-center gap-x-7 gap-y-4 [--delay:650ms]">
+              <StartLink signedIn={signedIn} />
+              <Link href="/about" className="text-lg font-semibold text-amber-400 hover:underline">
+                See how it works
+              </Link>
+            </div>
           </div>
           <LivePortfolio professions={PROFESSIONS} />
         </div>
