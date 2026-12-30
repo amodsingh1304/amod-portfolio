@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { makePdf } from '../tests/stubs/pdf.mjs';
 
 // All of these use the stand-in's one account, so they run one after another.
 test.describe.configure({ mode: 'serial' });
@@ -417,4 +418,64 @@ test('logging out from the home page', async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
   await page.goto('/dashboard');
   await expect(page).toHaveURL(/\/login/);
+});
+
+test('a resume fills in the sections the owner chooses', async ({ page, request }) => {
+  await openDashboard(page);
+  await openTab(page, 'Resume');
+  await expect(page.getByRole('button', { name: 'Read my resume' })).toBeDisabled();
+  await openTab(page, 'About');
+  await page.getByLabel('Upload my resume').setInputFiles({
+    name: 'resume.pdf',
+    mimeType: 'application/pdf',
+    buffer: makePdf([
+      'Olive Owner, dentist in Pune. Mail olive.owner@example.com or call +91 98765 43210.',
+      'Smile Clinic, Dentist, 2021 - 2025. Treatments: root canal, braces.',
+    ]),
+  });
+
+  await expect(page.getByRole('heading', { name: 'Choose what to add' })).toBeFocused();
+  await expect(page.getByRole('checkbox', { name: 'Dentist' })).toBeChecked();
+  await page.getByRole('checkbox', { name: 'Treatments' }).uncheck();
+
+  // Looking at another tab does not lose the review or the choices made.
+  await openTab(page, 'About');
+  await page.getByRole('button', { name: 'Choose what to add' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Treatments' })).not.toBeChecked();
+  await page.getByRole('button', { name: /^Add \d+ details$/ }).click();
+  await expect(page.getByText('Added. Look through your tabs')).toBeVisible();
+
+  await openTab(page, 'Experience');
+  await expect(page.getByLabel('Workplace')).toHaveValue('Smile Clinic');
+  await expect(page.getByRole('tab', { name: 'Skills', exact: true })).toBeHidden();
+  await save(page).click();
+  await expect(page.getByText('Changes saved.')).toBeVisible();
+
+  // With a resume there already, the card still takes a newer one.
+  await expect(page.getByRole('button', { name: 'Fill from resume' })).toBeVisible();
+  await page.getByLabel('Upload new').setInputFiles({
+    name: 'newer.pdf',
+    mimeType: 'application/pdf',
+    buffer: makePdf([
+      'Olive Owner, dentist in Pune. Mail olive.owner@example.com or call +91 98765 43210.',
+      'Newer resume. Smile Clinic, Dentist, 2021 - 2025. Treatments: root canal, braces.',
+    ]),
+  });
+  await expect(page.getByRole('heading', { name: 'Choose what to add' })).toBeFocused();
+  await expect(page.getByRole('link', { name: 'newer.pdf' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Dentist' })).not.toBeChecked();
+
+  const sent = await (await request.get('http://localhost:3101/test/ai')).text();
+  expect(sent).toContain('Newer resume');
+  expect(sent).not.toMatch(/olive\.owner@|98765/);
+
+  // Only the owner's own uploads can be read.
+  const other = await page.evaluate(() =>
+    fetch('/api/resume', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: 'http://localhost:3101/storage/v1/object/public/resume/test/1.pdf' }),
+    }).then((response) => response.status),
+  );
+  expect(other).toBe(400);
 });

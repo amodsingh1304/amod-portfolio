@@ -3,6 +3,7 @@ import { redirect } from 'next/navigation';
 import AdminDashboard from '@/components/admin/AdminDashboard';
 import AuthCard from '@/components/admin/AuthCard';
 import SetupForm from '@/components/admin/SetupForm';
+import { isAiConfigured } from '@/lib/ai';
 import { getOwnPortfolio, isUsernameTaken, type Portfolio } from '@/lib/portfolios';
 import { getSupabase } from '@/lib/supabase/admin';
 import { getCurrentUser } from '@/lib/supabase/auth';
@@ -41,7 +42,7 @@ export default async function DashboardPage({ searchParams }: PageProps<'/dashbo
     const free = isUsername(username) && !(await isUsernameTaken(username).catch(() => false));
     return (
       <AuthCard title="Create your portfolio" wide>
-        <SetupForm initialUsername={username} askUsername={!free} />
+        <SetupForm resumeFillEnabled={isAiConfigured()} initialUsername={username} askUsername={!free} />
       </AuthCard>
     );
   }
@@ -50,6 +51,7 @@ export default async function DashboardPage({ searchParams }: PageProps<'/dashbo
     <AdminDashboard
       initialContent={portfolio.content}
       uploadsEnabled={Boolean(getSupabase())}
+      resumeFillEnabled={isAiConfigured()}
       email={user.email ?? ''}
       initialUsername={portfolio.username}
       initialPublished={portfolio.published}

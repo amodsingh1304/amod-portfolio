@@ -1,10 +1,11 @@
 'use client';
 
 import { FileField, Panel, SectionTitle, Toggle, dangerButton } from '@/components/admin/fields';
+import ResumeFill from '@/components/admin/ResumeFill';
 import type { EditorProps } from '@/components/admin/types';
 import { UPLOAD_RULES, formatBytes } from '@/lib/uploads';
 
-export default function ResumeEditor({ content, update, upload, uploadsEnabled }: EditorProps) {
+export default function ResumeEditor({ content, update, upload, uploadsEnabled, resumeFill }: EditorProps) {
   const { resume, settings } = content;
 
   async function handleFile(file: File) {
@@ -61,6 +62,7 @@ export default function ResumeEditor({ content, update, upload, uploadsEnabled }
           />
         </div>
       </Panel>
+      {resumeFill && <ResumeFill fill={resumeFill} hasResume={Boolean(resume.url)} />}
     </div>
   );
 }

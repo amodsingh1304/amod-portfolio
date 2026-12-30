@@ -15,6 +15,7 @@ import AboutEditor from '@/components/admin/AboutEditor';
 import ContactEditor from '@/components/admin/ContactEditor';
 import DesignEditor from '@/components/admin/DesignEditor';
 import NextSteps from '@/components/admin/NextSteps';
+import ResumeBanner from '@/components/admin/ResumeBanner';
 import ResumeEditor from '@/components/admin/ResumeEditor';
 import SettingsPanel from '@/components/admin/SettingsPanel';
 import SectionEditor from '@/components/admin/SectionEditor';
@@ -28,11 +29,13 @@ import {
   uploadRequest,
 } from '@/components/admin/api';
 import { clearDraft, moveDraft, readDraft, writeDraft, type Draft } from '@/components/admin/drafts';
+import { useResumeFill } from '@/components/admin/useResumeFill';
 import { useOrigin } from '@/components/admin/useOrigin';
 import type { ContentUpdater, EditorProps } from '@/components/admin/types';
 import Logo from '@/components/site/Logo';
 import { SideNav, SideNavMenu } from '@/components/site/SideNav';
 import type { DocumentRef, PortfolioContent } from '@/lib/content/schema';
+import { stepsFor } from '@/lib/content/progress';
 import { sectionTitle, sectionsInUse } from '@/lib/content/sections';
 import { publishProblem } from '@/lib/content/view';
 import { display } from '@/lib/fonts';
@@ -76,6 +79,7 @@ type Notice = { kind: 'success' | 'error' | 'info'; text: string; logIn?: boolea
 type Props = {
   initialContent: PortfolioContent;
   uploadsEnabled: boolean;
+  resumeFillEnabled: boolean;
   /** The address the owner logs in with. */
   email: string;
   /** The portfolio's address when the page loaded: /username. */
@@ -89,6 +93,7 @@ type Props = {
 export default function AdminDashboard({
   initialContent,
   uploadsEnabled,
+  resumeFillEnabled,
   email,
   initialUsername,
   initialPublished,
@@ -196,6 +201,8 @@ export default function AdminDashboard({
     [handleError],
   );
 
+  const resumeFill = useResumeFill({ content, update, upload, onError: handleError });
+
   async function save() {
     setSaving(true);
     setNotice(null);
@@ -299,7 +306,19 @@ export default function AdminDashboard({
     tabsRef.current?.scrollIntoView({ block: 'start' });
   }
 
-  const editorProps: EditorProps = { content, update, upload, uploadsEnabled };
+  // The Resume tab shows the same, so the banner is for the others.
+  const showResumeBanner =
+    resumeFillEnabled &&
+    uploadsEnabled &&
+    current.id !== 'resume' &&
+    (resumeFill.reading || resumeFill.reviewing || stepsFor(content).some((step) => !step.done));
+  const editorProps: EditorProps = {
+    content,
+    update,
+    upload,
+    uploadsEnabled,
+    resumeFill: resumeFillEnabled ? resumeFill : null,
+  };
 
   return (
     <div className="min-h-screen md:pl-24">
@@ -436,6 +455,13 @@ export default function AdminDashboard({
           </div>
         )}
         {published && <ShareLink username={username} />}
+        {showResumeBanner && (
+          <ResumeBanner
+            fill={resumeFill}
+            hasResume={Boolean(content.resume.url)}
+            onOpen={() => openTab('resume')}
+          />
+        )}
         <NextSteps content={content} onOpen={openTab} />
         <div
           ref={tabsRef}

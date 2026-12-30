@@ -52,6 +52,10 @@ export default defineConfig({
         SMTP_PASS: '',
         SMTP_USER: '',
         REPORT_EMAIL: '',
+        // The AI service is a stand-in too.
+        GROQ_API_KEY: 'test-only',
+        GROQ_API_URL: `http://localhost:${STUB_PORT}/ai`,
+        GROQ_MODEL: '',
         UPSTASH_REDIS_REST_URL: '',
         UPSTASH_REDIS_REST_TOKEN: '',
       },
