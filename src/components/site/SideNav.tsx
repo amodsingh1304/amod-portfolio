@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRef, type CSSProperties, type MouseEvent } from 'react';
 import { CloseIcon, MenuIcon } from '@/components/ui/icons';
 
-export type SitePage = 'home' | 'portfolios' | 'dashboard';
+export type SitePage = 'home' | 'about' | 'portfolios' | 'dashboard';
 
 type Props = {
   /** Left out on pages that are not in the bar. */
@@ -33,6 +33,12 @@ const LINKS: { page: SitePage; href: string; label: string; icon: string }[] = [
     href: '/dashboard',
     label: 'Dashboard',
     icon: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
+  },
+  {
+    page: 'about',
+    href: '/about',
+    label: 'How it works',
+    icon: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .8-1 1.7M12 16.5v.1',
   },
 ];
 

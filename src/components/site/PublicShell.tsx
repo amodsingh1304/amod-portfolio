@@ -5,6 +5,7 @@ import { hasSessionCookie } from '@/lib/supabase/auth';
 import { SideNav, type SitePage } from '@/components/site/SideNav';
 
 const HELP_LINKS = [
+  ['/about', 'About'],
   ['/privacy', 'Privacy'],
   ['/delete-account', 'Delete account'],
   ['/report', 'Report or contact us'],
