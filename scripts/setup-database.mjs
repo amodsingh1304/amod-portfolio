@@ -3,14 +3,9 @@
 //   npm run db:setup
 // It never deletes anything, and a problem here never stops the site from starting.
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-
-const ROOT = fileURLToPath(new URL('..', import.meta.url));
-
-/** The tables that a schema file creates. */
-export const tablesIn = (schema) =>
-  [...schema.matchAll(/^create table if not exists public\.(\w+)/gm)].map(([, name]) => name);
+import { SCHEMA_FILE, loadSettings, reasonOf, tablesIn, urlProblem, withDatabase } from './database.mjs';
 
 /**
  * Brings the database up to date and returns the tables that were missing, or null when there was
@@ -52,56 +47,25 @@ export async function setUpDatabase(run, schema) {
 }
 
 async function main() {
-  // Next.js's own order: the first file that has a value wins, and real variables win over files.
-  for (const file of ['.env.local', '.env']) {
-    if (existsSync(ROOT + file)) process.loadEnvFile(ROOT + file);
-  }
+  loadSettings();
   const url = process.env.DATABASE_URL;
-  if (!url) {
-    if (process.argv.includes('--required')) {
-      console.error('Database setup needs DATABASE_URL in .env. See .env.example.');
-      process.exitCode = 1;
-    }
+  const required = process.argv.includes('--required');
+  const problem = urlProblem(url);
+  if (problem) {
+    // Leaving DATABASE_URL out is fine: the tables can also be made by hand.
+    if (url || required) console.error(`Database setup skipped: ${problem}`);
+    if (required) process.exitCode = 1;
     return;
   }
-
-  // Not tried: the database locks out a computer that keeps sending a wrong password.
-  if (/YOUR-(DATABASE-)?PASSWORD/.test(url)) {
-    console.error('Database setup skipped: put your database password in DATABASE_URL in .env.');
-    if (process.argv.includes('--required')) process.exitCode = 1;
-    return;
-  }
-
-  let client;
   try {
-    const { default: pg } = await import('pg');
-    const local = ['localhost', '127.0.0.1'].includes(new URL(url).hostname);
-    client = new pg.Client({
-      connectionString: url,
-      // Encrypted. Supabase signs its certificate itself, so it cannot be checked against public ones.
-      ssl: local ? false : { rejectUnauthorized: false },
-      connectionTimeoutMillis: 10_000,
-      query_timeout: 30_000,
-    });
-    client.on('error', () => undefined);
-    await client.connect();
-    const run = async (sql) => (await client.query(sql)).rows;
-    const created = await setUpDatabase(run, readFileSync(`${ROOT}supabase/schema.sql`, 'utf8'));
+    const schema = readFileSync(SCHEMA_FILE, 'utf8');
+    const created = await withDatabase(url, (run) => setUpDatabase(run, schema));
     if (created === null) console.warn('Database: everything is there.');
     else if (created.length > 0) console.warn(`Database: created ${created.join(', ')}.`);
     else console.warn('Database: brought up to date.');
   } catch (error) {
-    // Only the reason: the address holds the password.
-    const reason =
-      error?.code === 'ERR_INVALID_URL'
-        ? 'DATABASE_URL is not a valid address'
-        : error?.message || error?.code || 'unknown reason';
-    console.error(
-      `Database setup failed, starting anyway: ${String(reason).replaceAll(url, 'DATABASE_URL')}`,
-    );
-    if (process.argv.includes('--required')) process.exitCode = 1;
-  } finally {
-    await client?.end().catch(() => undefined);
+    console.error(`Database setup failed, starting anyway: ${reasonOf(error, url)}`);
+    if (required) process.exitCode = 1;
   }
 }
 

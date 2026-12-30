@@ -100,7 +100,7 @@ const QUESTIONS: { question: string; answer: ReactNode }[] = [
   {
     question: 'Can I delete a message?',
     answer:
-      'Yes. A message you sent is removed for both of you. A message you received is removed from your inbox only.',
+      'Yes. A message you sent is removed for both of you, and a hidden copy is kept for about a week in case it is reported. A message you received is removed from your inbox only.',
   },
   {
     question: 'How do I stop someone from messaging me?',

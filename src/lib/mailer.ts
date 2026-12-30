@@ -86,7 +86,7 @@ export async function sendConversationReport(
     reporter: string;
     reported: string;
     reportedId: string;
-    messages: { mine: boolean; body: string; at: string }[];
+    messages: { mine: boolean; body: string; at: string; deleted: boolean }[];
     details: string;
     email: string;
   },
@@ -105,7 +105,10 @@ export async function sendConversationReport(
       details,
       '',
       `--- The last ${messages.length} messages ---`,
-      ...messages.map(({ mine, body, at }) => `[${at}] /${mine ? reporter : reported}: ${body}`),
+      ...messages.map(
+        ({ mine, body, at, deleted }) =>
+          `[${at}] /${mine ? reporter : reported}${deleted ? ' (deleted by them later)' : ''}: ${body}`,
+      ),
       '',
       '---',
       'To stop the account: Supabase, Authentication, Users, find the account above, Ban user.',

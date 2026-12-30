@@ -68,8 +68,9 @@ export default function PrivacyPage() {
           <li>
             <strong>Private messages</strong> can be opened in the inbox only by the two people in the
             conversation. They are not end-to-end encrypted. Deleting a message you sent removes it for both
-            people. Deleting one you received removes it from your inbox only; the sender still sees it, and
-            it is included if you report the conversation.
+            people. A hidden copy is kept for about a week, only in case the conversation is reported, and is
+            then erased. Deleting one you received removes it from your inbox only; the sender still sees it,
+            and it is included if you report the conversation.
           </li>
           <li>
             The people who run this site can see stored information, including messages, when they need to fix

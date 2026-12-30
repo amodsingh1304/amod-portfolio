@@ -13,6 +13,8 @@
     "prestart": "node scripts/setup-database.mjs",
     "start": "next start",
     "db:setup": "node scripts/setup-database.mjs --required",
+    "db:backup": "node scripts/backup-database.mjs",
+    "db:restore": "node scripts/backup-database.mjs restore",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
     "typecheck": "next typegen && tsc --noEmit",

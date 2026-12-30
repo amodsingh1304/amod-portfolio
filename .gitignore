@@ -22,6 +22,9 @@
 .env.*
 !.env.example
 
+# copies of the database (they hold private messages)
+/backups
+
 # local content store used when Supabase is not configured (dev only)
 /.data
 

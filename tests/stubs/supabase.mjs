@@ -162,7 +162,12 @@ const tables = {
   messages: {
     rows: [],
     key: ['id'],
-    defaults: () => ({ id: (lastId += 1), hidden: false, created_at: new Date().toISOString() }),
+    defaults: () => ({
+      id: (lastId += 1),
+      hidden: false,
+      deleted_at: null,
+      created_at: new Date().toISOString(),
+    }),
   },
   message_blocks: { rows: [], key: ['blocker_id', 'blocked_id'], defaults: () => ({}) },
   message_settings: { rows: [], key: ['user_id'], defaults: () => ({}) },

@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { PGlite } from '@electric-sql/pglite';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { setUpDatabase, tablesIn } from '../../scripts/setup-database.mjs';
+import { readTables, restoreTables } from '../../scripts/backup-database.mjs';
+import { tablesIn } from '../../scripts/database.mjs';
+import { setUpDatabase } from '../../scripts/setup-database.mjs';
 
 // A real Postgres in memory, with the parts Supabase brings along.
 
@@ -40,6 +42,7 @@ describe('database setup', () => {
     const changed = `${schema}\nalter table public.portfolios add column if not exists extra text;`;
     expect(await setUpDatabase(run, changed)).toEqual([]);
     expect(await run('select extra from portfolios')).toHaveLength(1);
+    await run('alter table portfolios drop column extra');
     expect(await setUpDatabase(run, schema)).toEqual([]);
   });
 
@@ -65,7 +68,7 @@ describe('database setup', () => {
   });
 
   it('adds replies to a table made before there were any', async () => {
-    await run('alter table messages drop column reply_to, drop column hidden');
+    await run('alter table messages drop column reply_to, drop column hidden, drop column deleted_at');
     await run("comment on table portfolios is 'schema from before'");
     expect(await setUpDatabase(run, schema)).toEqual([]);
     await run(`insert into conversations (user_a, user_b, started_by) values ('${A}', '${B}', '${A}')`);
@@ -101,5 +104,39 @@ describe('database setup', () => {
     await run(`delete from auth.users where id = '${B}'`);
     expect(await run('select id from messages')).toEqual([]);
     expect(await run('select username from portfolios')).toHaveLength(1);
+  });
+
+  it('saves a copy, and puts back only what is missing', async () => {
+    const tables = tablesIn(schema);
+    await run(`insert into auth.users values ('${B}')`);
+    await run(`insert into conversations (user_a, user_b, started_by) values ('${A}', '${B}', '${A}')`);
+    const say = (text: string, replyTo = 'null') =>
+      run(`insert into messages (conversation_id, sender_id, body, reply_to)
+        select id, '${B}', '${text}', ${replyTo} from conversations returning id`);
+    const [{ id }] = (await say("It''s a \\ test")) as { id: number }[];
+    await say('Answer', String(id));
+    const copy = await readTables(run, tables);
+    expect(copy.messages).toHaveLength(2);
+
+    // Everything still there: nothing to add, and later changes stay.
+    await run("update portfolios set username = 'renamed'");
+    const added = async () =>
+      Object.values(await restoreTables(run, tables, copy)).reduce((sum, count) => sum + count.added, 0);
+    expect(await added()).toBe(0);
+    expect(await run('select username from portfolios')).toEqual([{ username: 'renamed' }]);
+
+    // Tables lost and made again: the rows come back exactly, and numbering goes on after them.
+    await run('drop table messages; drop table conversations; drop table portfolios');
+    await setUpDatabase(run, schema);
+    expect(await added()).toBe(4);
+    expect(await readTables(run, tables)).toEqual(copy);
+    const [next] = (await say('Next')) as { id: number }[];
+    expect(next.id).toBe(id + 2);
+
+    // Someone deleted their account: their conversation does not come back.
+    await run(`delete from auth.users where id = '${B}'`);
+    const result = await restoreTables(run, tables, copy);
+    expect(result.conversations).toEqual({ added: 0, leftOut: 1 });
+    expect(result.messages).toEqual({ added: 0, leftOut: 2 });
   });
 });

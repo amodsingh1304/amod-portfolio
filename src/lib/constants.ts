@@ -11,6 +11,8 @@ export const MESSAGE_LIMITS = {
   page: 100,
   reported: 20,
   newPerDay: 10,
+  /** How long a message its sender deleted is kept for a report. */
+  deletedDays: 7,
 } as const;
 
 /** Carries the portfolio version an editor started from, so an old tab cannot undo newer work. */

@@ -60,7 +60,10 @@ export default function DeleteAccountPage() {
         <ul>
           <li>Emails that were already sent, such as contact messages, stay in the mailboxes they are in.</li>
           <li>Search engines may show an old copy of a published page until they check it again.</li>
-          <li>The companies that host the site may keep backups and logs for a limited time.</li>
+          <li>
+            The people who run this site, and the companies that host it, may keep backups and logs for a
+            limited time.
+          </li>
         </ul>
         <p>
           To hide your page without deleting anything, use <strong>Unpublish</strong> in the dashboard.

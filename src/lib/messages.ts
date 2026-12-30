@@ -130,12 +130,14 @@ async function latestRows(userId: string): Promise<Row[]> {
   return data;
 }
 
+const MESSAGE = 'id, sender_id, body, created_at, reply_to, deleted_at';
 type MessageRow = {
   id: number;
   sender_id: string;
   body: string;
   created_at: string;
   reply_to: number | null;
+  deleted_at: string | null;
 };
 
 const shorten = (text: string) => [...text.replace(/\s+/g, ' ')].slice(0, 120).join('');
@@ -148,15 +150,16 @@ const latestOf = (message: { id: number; sender_id: string; body: string; create
   last_message_at: message.created_at,
 });
 
-/** Leaves out what the user deleted from their own inbox. */
+/** Leaves out what the user deleted from their own inbox. Goes with `deleted_at is null`. */
 const visibleTo = (userId: string) => `sender_id.eq.${userId},hidden.eq.false`;
 
 /** The latest message in a conversation: of all, or of those a user still sees. */
 async function latestMessage(conversationId: string, userId?: string): Promise<MessageRow | undefined> {
   let query = client()
     .from('messages')
-    .select('id, sender_id, body, created_at, reply_to')
-    .eq('conversation_id', conversationId);
+    .select(MESSAGE)
+    .eq('conversation_id', conversationId)
+    .is('deleted_at', null);
   if (userId) query = query.or(visibleTo(userId));
   const { data, error } = await query.order('id', { ascending: false }).limit(1).returns<MessageRow[]>();
   if (error) fail('load messages', error);
@@ -224,13 +227,10 @@ async function messagesIn(
   userId: string,
   limit: number,
   { withHidden = false } = {},
-): Promise<Message[]> {
+): Promise<(Message & { deleted: boolean })[]> {
   const select = () => {
-    const query = client()
-      .from('messages')
-      .select('id, sender_id, body, created_at, reply_to')
-      .eq('conversation_id', conversationId);
-    return withHidden ? query : query.or(visibleTo(userId));
+    const query = client().from('messages').select(MESSAGE).eq('conversation_id', conversationId);
+    return withHidden ? query : query.is('deleted_at', null).or(visibleTo(userId));
   };
   const { data, error } = await select()
     .order('id', { ascending: false })
@@ -256,6 +256,7 @@ async function messagesIn(
       mine: row.sender_id === userId,
       body: row.body,
       at: row.created_at,
+      deleted: row.deleted_at !== null,
       quote: quoted ? { id: quoted.id, mine: quoted.sender_id === userId, body: shorten(quoted.body) } : null,
     };
   });
@@ -275,7 +276,7 @@ export async function openConversation(userId: string, id: string, limit: number
     person: people.get(other) ?? NOBODY,
     /** Only whether this user blocked the other; being blocked is not revealed here. */
     blocked: blocks.some((block) => block.blocker_id === userId),
-    messages: messages.slice(-limit),
+    messages: messages.slice(-limit).map(({ deleted: _, ...message }): Message => message),
     hasOlder: messages.length > limit,
   };
 }
@@ -320,7 +321,7 @@ async function recipientFor(userId: string, username: string) {
 
 /**
  * Which of these published profiles get a Message button for the signed-in user: not their own, and
- * not people who switched messages off. None when the user has no portfolio, or when it cannot be
+ * not people they blocked or who switched messages off. Being blocked by someone is not given away. None when the user has no portfolio, or when it cannot be
  * found out: the profiles themselves must still show.
  */
 export async function messageable(userId: string, usernames: string[]): Promise<Set<string>> {
@@ -333,7 +334,7 @@ export async function messageable(userId: string, usernames: string[]): Promise<
       .in('username', usernames)
       .returns<{ user_id: string; username: string }[]>();
     if (error) fail('load people', error);
-    const [closed, me] = await Promise.all([
+    const [closed, blocked, me] = await Promise.all([
       supabase
         .from('message_settings')
         .select('user_id')
@@ -343,11 +344,21 @@ export async function messageable(userId: string, usernames: string[]): Promise<
           people.map((person) => person.user_id),
         )
         .returns<{ user_id: string }[]>(),
+      supabase
+        .from('message_blocks')
+        .select('blocked_id')
+        .eq('blocker_id', userId)
+        .returns<{ blocked_id: string }[]>(),
       peopleOf([userId]),
     ]);
     if (closed.error) fail('read settings', closed.error);
+    if (blocked.error) fail('check blocks', blocked.error);
     if (!me.has(userId)) return new Set();
-    const off = new Set([userId, ...closed.data.map((row) => row.user_id)]);
+    const off = new Set([
+      userId,
+      ...closed.data.map((row) => row.user_id),
+      ...blocked.data.map((row) => row.blocked_id),
+    ]);
     return new Set(people.filter((person) => !off.has(person.user_id)).map((person) => person.username));
   } catch {
     return new Set();
@@ -423,6 +434,7 @@ export async function sendMessage(
       .select('id')
       .eq('id', replyTo)
       .eq('conversation_id', row.id)
+      .is('deleted_at', null)
       .or(visibleTo(userId));
     if (quoteError) fail('find a quoted message', quoteError);
     if (quoted.length === 0) throw quoteGone();
@@ -448,16 +460,18 @@ export async function sendMessage(
 
 /**
  * Deletes a message: one the user sent goes for both people, one they received only from their own
- * inbox, so nobody can take away what the other person wrote.
+ * inbox, so nobody can take away what the other person wrote. A sent one is kept out of sight for a
+ * week, so deleting it does not hide it from a report.
  */
 export async function deleteMessage(userId: string, id: string, messageId: number): Promise<void> {
   const row = await ownConversation(userId, id);
   const { data: sent, error } = await client()
     .from('messages')
-    .delete()
+    .update({ deleted_at: new Date().toISOString() })
     .eq('id', messageId)
     .eq('conversation_id', row.id)
     .eq('sender_id', userId)
+    .is('deleted_at', null)
     .select('id');
   if (error) fail('delete a message', error);
 
@@ -468,6 +482,7 @@ export async function deleteMessage(userId: string, id: string, messageId: numbe
       .eq('id', messageId)
       .eq('conversation_id', row.id)
       .neq('sender_id', userId)
+      .is('deleted_at', null)
       .select('id');
     if (hideError) fail('hide a message', hideError);
     if (received.length === 0) throw new MessageError('Message not found', 404);
@@ -486,6 +501,13 @@ export async function deleteMessage(userId: string, id: string, messageId: numbe
   if (updateError) fail('update a conversation', updateError);
 }
 
+/** Removes for good what was deleted long enough ago. A problem here must not stop the caller. */
+async function eraseDeleted(): Promise<void> {
+  const before = new Date(Date.now() - MESSAGE_LIMITS.deletedDays * 24 * HOUR_MS).toISOString();
+  const { error } = await client().from('messages').delete().lt('deleted_at', before);
+  if (error) console.error('Messages: could not erase deleted messages:', error.message);
+}
+
 /** Remembers how far the user has read. It never moves back. */
 export async function markRead(userId: string, id: string, upTo: number): Promise<void> {
   const row = await ownConversation(userId, id);
@@ -496,6 +518,8 @@ export async function markRead(userId: string, id: string, upTo: number): Promis
     .eq('id', row.id)
     .lt(column, Math.min(upTo, row.last_message_id));
   if (error) fail('mark as read', error);
+  // Runs whenever anyone opens a conversation, which is often enough to keep to the week.
+  await eraseDeleted();
 }
 
 /** Blocks or unblocks the other person in a conversation. */
@@ -512,7 +536,7 @@ export async function conversationForReport(userId: string, id: string) {
   const other = otherOf(row, userId);
   const [people, messages] = await Promise.all([
     peopleOf([userId, other]),
-    // Also what the reporter deleted from their own inbox: it may be the reason for the report.
+    // Also what either of them deleted: it may be the reason for the report.
     messagesIn(row.id, userId, MESSAGE_LIMITS.reported, { withHidden: true }),
   ]);
   return {

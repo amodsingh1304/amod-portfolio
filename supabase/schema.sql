@@ -108,6 +108,9 @@ alter table public.messages
 create index if not exists messages_reply_idx on public.messages (reply_to) where reply_to is not null;
 -- The person who received it deleted it from their own inbox. The sender still has it.
 alter table public.messages add column if not exists hidden boolean not null default false;
+-- When its sender deleted it. Nobody sees it any more, but a report still has it for a week.
+alter table public.messages add column if not exists deleted_at timestamptz;
+create index if not exists messages_deleted_idx on public.messages (deleted_at) where deleted_at is not null;
 -- If this table was deleted and made again, number on from what the conversations remember; starting
 -- at 1 again would make new messages look older than ones already read.
 select setval(pg_get_serial_sequence('public.messages', 'id'), latest.id)

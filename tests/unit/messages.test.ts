@@ -148,6 +148,21 @@ describe('private messages', () => {
     expect((await as('owner', 'send', { conversation: id, body: 'Friends again' })).status).toBe(200);
   });
 
+  it('have no button on the card of someone the reader blocked', async () => {
+    const shown = ['test-person', 'hidden-name'];
+    const conversation = String(
+      (await as('owner', 'send', { to: 'hidden-name', body: 'Hi' })).body.conversation,
+    );
+    await as('owner', 'block', { conversation, blocked: true });
+    expect([...(await lib.messageable('owner', shown))]).toEqual(['test-person']);
+    await as('owner', 'block', { conversation, blocked: false });
+    expect([...(await lib.messageable('owner', shown))]).toEqual(shown);
+    // Being blocked is not given away.
+    await as('hidden', 'block', { conversation, blocked: true });
+    expect([...(await lib.messageable('owner', shown))]).toEqual(shown);
+    await as('hidden', 'block', { conversation, blocked: false });
+  });
+
   it('are not taken from new people by someone who switched them off', async () => {
     await as('test', 'settings', { accepts: false });
     expect(await lib.acceptsMessages('test')).toBe(false);
@@ -279,6 +294,33 @@ describe('private messages', () => {
       { body: 'Friday', quote: null },
     ]);
     expect((await say('test', 'Hm?', asked.id)).status).toBe(409);
+  });
+
+  it('that their sender deleted are still in a report for a week, then erased', async () => {
+    await as('owner', 'send', { conversation: id, body: 'A nasty one' });
+    const nasty = (await lib.openConversation('test', id, 1)).messages[0].id;
+    await as('owner', 'remove', { conversation: id, message: nasty });
+    const seen = JSON.stringify([
+      await lib.openConversation('test', id, 100),
+      await lib.openConversation('owner', id, 100),
+      await lib.listConversations('test'),
+    ]);
+    expect(seen).not.toContain('A nasty one');
+    expect((await as('owner', 'remove', { conversation: id, message: nasty })).status).toBe(404);
+    expect((await as('test', 'remove', { conversation: id, message: nasty })).status).toBe(404);
+
+    await as('test', 'report', { conversation: id, details: 'See the deleted one' });
+    expect(mails[0].text).toContain('/owner (deleted by them later): A nasty one');
+
+    // Opening any conversation erases what was deleted more than a week ago, and nothing newer.
+    const row = `http://localhost:${PORT}/rest/v1/messages?id=eq.${nasty}`;
+    const kept = async () => ((await (await fetch(row)).json()) as unknown[]).length;
+    await as('test', 'read', { conversation: id, upTo: nasty });
+    expect(await kept()).toBe(1);
+    const old = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString();
+    await fetch(row, { method: 'PATCH', body: JSON.stringify({ deleted_at: old }) });
+    await as('test', 'read', { conversation: id, upTo: nasty });
+    expect(await kept()).toBe(0);
   });
 
   it('go to the site owner when someone in the conversation reports it', async () => {

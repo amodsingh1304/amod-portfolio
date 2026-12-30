@@ -58,6 +58,16 @@ Without Supabase settings the home page works, but nobody can sign up.
 3. **Authentication → Providers → Email:** keep **Confirm email** on. Passwords need at least 6 characters (Supabase's minimum; raise it there and in `src/lib/passwordPolicy.ts` together).
 4. Nothing else: the site emails the codes itself (see `SMTP_*`), so Supabase's own SMTP, templates and email rate limits are not used. Codes are 6–10 digits (Supabase → Authentication → Emails sets the length) and expire after an hour.
 
+### Backups
+
+`npm run db:backup` saves every table and uploaded file in `backups/` on this computer (needs `DATABASE_URL`). Do it regularly: Supabase's free plan keeps none. The copy holds private messages, so git ignores it; keep it private and delete old ones. Logins and passwords are not in it.
+
+`npm run db:restore -- backups/<name>` puts back rows that are missing. It never changes or deletes any, and leaves out accounts that no longer exist. Messages and portfolios deleted since the copy come back too, so use it only after a loss. Uploaded files are put back by hand in Supabase → Storage.
+
+### Region
+
+[`vercel.json`](vercel.json) runs the server code in Mumbai (`bom1`), next to the database. Change both together.
+
 ### Moving the original single-owner site over
 
 1. Sign up and choose your username.
