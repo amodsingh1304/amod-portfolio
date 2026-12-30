@@ -79,6 +79,40 @@ export async function sendReport(to: string, { reason, profile, details, email }
   });
 }
 
+/** Sends the end of a reported conversation to the people who run the site. */
+export async function sendConversationReport(
+  to: string,
+  report: {
+    reporter: string;
+    reported: string;
+    reportedId: string;
+    messages: { mine: boolean; body: string; at: string }[];
+    details: string;
+    email: string;
+  },
+): Promise<void> {
+  const user = process.env.SMTP_USER || to;
+  const { reporter, reported, reportedId, messages, details, email } = report;
+  await getTransporter(user).sendMail({
+    from: { name: 'Portfolio reports', address: user },
+    ...(email ? { replyTo: email } : {}),
+    to,
+    subject: `Report about messages from /${reported}`,
+    text: [
+      `Reported: /${reported} (account ${reportedId})`,
+      `Reported by: /${reporter}`,
+      '',
+      details,
+      '',
+      `--- The last ${messages.length} messages ---`,
+      ...messages.map(({ mine, body, at }) => `[${at}] /${mine ? reporter : reported}: ${body}`),
+      '',
+      '---',
+      'To stop the account: Supabase, Authentication, Users, find the account above, Ban user.',
+    ].join('\n'),
+  });
+}
+
 /** One emailed code. The code is digits only, so it needs no escaping. */
 async function sendCode(to: string, subject: string, intro: string, code: string) {
   const user = process.env.SMTP_USER || to;

@@ -8,6 +8,7 @@ A Next.js app where anyone can sign up, fill in their developer portfolio, and s
 - **One portfolio per account.** Pick a username, fill in about, skills, experience, projects, resume and contact details, upload a photo and PDFs, preview privately, then publish to `/username`.
 - **Fast, indexable public pages.** Each portfolio is rendered on its first visit and cached (ISR). Saving or publishing refreshes it immediately. Per-person titles, descriptions and social preview images, and published portfolios are listed in `sitemap.xml`.
 - **Reports and privacy.** `/report` emails the site's owner about a profile or an account, `/privacy` says what is collected (keep it true when that changes), and `/delete-account` explains deletion.
+- **Private inbox.** Members with a portfolio write to each other from the Message button on the cards in Published profiles, shown once logged in (inbox: `/dashboard/messages`). The server checks on every request that the person is one of the two in the conversation; the tables are closed to browsers. Deleting messages (a sent one for both people, a received one only for oneself), blocking, reporting, an off switch and daily limits. Messages stay in the inbox; none are emailed, except a conversation someone reports.
 - **Contact form.** Messages go to the owner's verified sign-in email (never an address typed into the content, so the form cannot relay mail to strangers), and that address is never sent to the browser. Validation, a spam trap and rate limits.
 - **Safe editing.** Saves carry the version they started from, so a stale tab or second device cannot overwrite newer work. Usernames can be changed from the dashboard's Settings tab (with a live availability check). Each user keeps at most 40 files per kind; uploads never saved into the portfolio are removed after a day.
 - **Security.** Every change is checked against the signed-in user on the server; users' files live in their own storage folders and cleanup can never touch anyone else's. Same-origin checks, zod validation, URL sanitizing, file-type sniffing, rate limits and strict security headers (CSP, HSTS, frame denial).
@@ -39,20 +40,21 @@ Without Supabase settings the home page works, but nobody can sign up.
 
 ## Environment variables
 
-| Variable                                             | Required         | Purpose                                                                                  |
-| ---------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------------- |
-| `SUPABASE_URL`                                       | yes              | Supabase project URL.                                                                    |
-| `SUPABASE_PUBLISHABLE_KEY`                           | yes              | Publishable key (`sb_publishable_…`) used to sign users in. Legacy: `SUPABASE_ANON_KEY`. |
-| `SUPABASE_SERVICE_ROLE_KEY`                          | yes              | Secret key for portfolios, files and account deletion. Server-only.                      |
-| `NEXT_PUBLIC_SITE_URL`                               | recommended      | Public URL for email links, canonical links, sitemap and social cards (auto on Vercel).  |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`   | yes              | Sends sign-up and reset codes, and contact-form messages. Gmail needs an App Password.   |
-| `REPORT_EMAIL`                                       | no               | Where reports about profiles go. Without it, to `SMTP_USER`.                             |
-| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | strongly advised | Shared rate limits across serverless instances. Otherwise limits are per instance.       |
+| Variable                                             | Required         | Purpose                                                                                                                  |
+| ---------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `SUPABASE_URL`                                       | yes              | Supabase project URL.                                                                                                    |
+| `SUPABASE_PUBLISHABLE_KEY`                           | yes              | Publishable key (`sb_publishable_…`) used to sign users in. Legacy: `SUPABASE_ANON_KEY`.                                 |
+| `SUPABASE_SERVICE_ROLE_KEY`                          | yes              | Secret key for portfolios, files and account deletion. Server-only.                                                      |
+| `DATABASE_URL`                                       | no               | Database address (Supabase → Connect → Session pooler). Lets the site create missing tables when it starts. Server-only. |
+| `NEXT_PUBLIC_SITE_URL`                               | recommended      | Public URL for email links, canonical links, sitemap and social cards (auto on Vercel).                                  |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`   | yes              | Sends sign-up and reset codes, and contact-form messages. Gmail needs an App Password.                                   |
+| `REPORT_EMAIL`                                       | no               | Where reports about profiles go. Without it, to `SMTP_USER`.                                                             |
+| `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN` | strongly advised | Shared rate limits across serverless instances. Otherwise limits are per instance.                                       |
 
 ## Supabase setup
 
 1. Create a project. From **Project Settings → API**, copy the **Project URL**, the **publishable** key and a **secret** key into the environment (API Keys page; the legacy anon and service_role keys also work until Supabase retires them).
-2. In **SQL Editor**, run [`supabase/schema.sql`](supabase/schema.sql) once. It creates the `portfolios` table (Row Level Security on, server-only access) and the `resume`, `project-docs` and `images` storage buckets.
+2. Set `DATABASE_URL` and the tables are created when the site starts or builds (`npm run db:setup` does it by hand; nothing is ever deleted). Or, in **SQL Editor**, run [`supabase/schema.sql`](supabase/schema.sql) once, and again after an update that changes it. It creates the `portfolios` table, the private message tables (Row Level Security on, server-only access) and the `resume`, `project-docs` and `images` storage buckets.
 3. **Authentication → Providers → Email:** keep **Confirm email** on. Passwords need at least 6 characters (Supabase's minimum; raise it there and in `src/lib/passwordPolicy.ts` together).
 4. Nothing else: the site emails the codes itself (see `SMTP_*`), so Supabase's own SMTP, templates and email rate limits are not used. Codes are 6–10 digits (Supabase → Authentication → Emails sets the length) and expire after an hour.
 

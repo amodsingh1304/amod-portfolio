@@ -52,6 +52,7 @@ export default function DeleteAccountPage() {
           <li>Your login: email address, username and password</li>
           <li>Your portfolio and its public page</li>
           <li>Every photo and PDF you uploaded</li>
+          <li>All your private conversations, for the other person too</li>
         </ul>
       </InfoSection>
 

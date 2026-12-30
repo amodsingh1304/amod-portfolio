@@ -47,6 +47,8 @@ export default defineConfig({
         SUPABASE_ANON_KEY: '',
         SUPABASE_PUBLISHABLE_KEY: 'test-only',
         SUPABASE_SERVICE_ROLE_KEY: 'test-only',
+        // Building and starting the site must never touch a real database.
+        DATABASE_URL: '',
         SMTP_PASS: '',
         SMTP_USER: '',
         REPORT_EMAIL: '',

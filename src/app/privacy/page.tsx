@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 // Keep this true: change it, and the date, together with any change to what the site stores or shares.
-const UPDATED = '27 December 2026';
+const UPDATED = '30 December 2026';
 
 export default function PrivacyPage() {
   return (
@@ -37,6 +37,10 @@ export default function PrivacyPage() {
             what is written in a report to us.
           </li>
           <li>
+            <strong>Your inbox:</strong> the private messages you send and receive, when they were sent and
+            read, and the people you block.
+          </li>
+          <li>
             <strong>Technical details:</strong> your internet (IP) address, used for a short time to stop spam
             and password guessing. The companies that host the site also keep ordinary server logs.
           </li>
@@ -62,7 +66,14 @@ export default function PrivacyPage() {
             contact details. If you reply to a message, the person you reply to sees your address.
           </li>
           <li>
-            The people who run this site can see stored information when they need to fix or moderate it.
+            <strong>Private messages</strong> can be opened in the inbox only by the two people in the
+            conversation. They are not end-to-end encrypted. Deleting a message you sent removes it for both
+            people. Deleting one you received removes it from your inbox only; the sender still sees it, and
+            it is included if you report the conversation.
+          </li>
+          <li>
+            The people who run this site can see stored information, including messages, when they need to fix
+            or moderate it. If you report a conversation, its latest messages are emailed to them.
           </li>
         </ul>
       </InfoSection>
@@ -71,7 +82,7 @@ export default function PrivacyPage() {
         <p>These companies handle information for us. They may store it in other countries.</p>
         <ul>
           <li>
-            <strong>Supabase:</strong> accounts, portfolios and uploaded files.
+            <strong>Supabase:</strong> accounts, portfolios, private messages and uploaded files.
           </li>
           <li>
             <strong>Vercel:</strong> runs the website.
@@ -92,8 +103,8 @@ export default function PrivacyPage() {
 
       <InfoSection title="How long we keep it, and how to delete it">
         <p>
-          We keep your account and portfolio until you delete them. You can change your details or unpublish
-          at any time in the dashboard. See{' '}
+          We keep your account, portfolio and private messages until you delete your account. You can change
+          your details or unpublish at any time in the dashboard. See{' '}
           <Link href="/delete-account" className={infoLink}>
             how to delete your account
           </Link>

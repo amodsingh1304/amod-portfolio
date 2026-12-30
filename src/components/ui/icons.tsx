@@ -113,6 +113,24 @@ export const ChevronDownIcon = (props: IconProps) => (
   </Icon>
 );
 
+export const ReplyIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M9 7 4 12l5 5M4 12h10a6 6 0 0 1 6 6v1" />
+  </Icon>
+);
+
+export const TrashIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5" />
+  </Icon>
+);
+
+export const MailIcon = (props: IconProps) => (
+  <Icon {...props}>
+    <path d="M3 6h18v12H3zM3 7l9 7 9-7" />
+  </Icon>
+);
+
 export const LogoutIcon = (props: IconProps) => (
   <Icon {...props}>
     <path d="M14 4H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h8M10 12h10m-4-4 4 4-4 4" />

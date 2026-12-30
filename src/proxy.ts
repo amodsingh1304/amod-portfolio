@@ -16,7 +16,7 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next();
   }
   const login = new URL('/login', request.url);
-  login.searchParams.set('next', request.nextUrl.pathname);
+  login.searchParams.set('next', request.nextUrl.pathname + request.nextUrl.search);
   if (!url || !key) return NextResponse.redirect(login);
 
   let response = NextResponse.next({ request });

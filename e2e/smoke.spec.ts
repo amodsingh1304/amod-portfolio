@@ -57,7 +57,7 @@ test.describe('public pages', () => {
     await expect(profile).toBeVisible();
     // Each card has its owner's colours.
     await expect(
-      page.getByRole('link', { name: /@hidden-name/ }).locator('[data-theme="forest"]'),
+      page.getByRole('listitem').filter({ hasText: '@hidden-name' }).locator('[data-theme=\"forest\"]'),
     ).toBeVisible();
 
     await filter.selectOption('Doctor');
@@ -219,12 +219,30 @@ test.describe('privacy and reports', () => {
   });
 });
 
+test('a login filled in before the page has loaded still works', async ({ page }) => {
+  // Hold back the page's code, as a slow connection does.
+  let release = () => {};
+  const held = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/_next/static/**/*.js*', async (route) => {
+    await held;
+    await route.continue();
+  });
+  await page.goto('/login', { waitUntil: 'commit' });
+  await page.getByLabel('Email').fill('someone@example.com');
+  await page.getByLabel('Password', { exact: true }).fill('a password');
+  const logIn = page.getByRole('button', { name: 'Log in' });
+  await expect(logIn).toBeDisabled();
+  release();
+  await expect(logIn).toBeEnabled();
+  await expect(page.getByLabel('Email')).toHaveValue('someone@example.com');
+});
+
 test.describe('contact form', () => {
   async function fillForm(page: import('@playwright/test').Page) {
     await page.goto('/test-person#contact');
     await page.getByLabel('Name').fill('Test Visitor');
     await page.getByLabel('Email').fill('visitor@example.com');
-    await page.getByLabel('Message').fill('Hello from the smoke test.');
+    await page.getByLabel('Your Message').fill('Hello from the smoke test.');
   }
 
   test('confirms a sent message', async ({ page }) => {
