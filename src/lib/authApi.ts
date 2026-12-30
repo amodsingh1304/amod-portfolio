@@ -4,6 +4,7 @@ import { NextResponse } from 'next/server';
 import { CONTACT_LIMITS, EMAIL_PATTERN } from '@/lib/constants';
 import { EmailNotConfiguredError, TooManyCodesError } from '@/lib/emailCodes';
 import { HttpError, jsonError, readJson } from '@/lib/http';
+import { MessageError } from '@/lib/messages';
 import {
   PortfolioConflictError,
   PortfolioNotReadyError,
@@ -50,6 +51,7 @@ export function errorResponse(error: unknown): NextResponse {
   }
   if (error instanceof TooManyCodesError) return jsonError(error.message, 429);
   if (isAuthError(error)) return authErrorResponse(error);
+  if (error instanceof MessageError) return jsonError(error.message, error.status);
   if (error instanceof UsernameTakenError) return jsonError(error.message, 409);
   if (error instanceof PortfolioConflictError) return jsonError(error.message, 409, { conflict: true });
   if (error instanceof PortfolioNotReadyError) return jsonError(error.message, 400);

@@ -44,7 +44,10 @@ const STEPS = [
 const FEATURES = [
   ['Your own link', 'One short address with your username, ready to share.'],
   [`${THEME_IDS.length} colour themes`, 'Change the look of your whole page with one click.'],
-  ['Messages to your email', 'Visitors write to you from your page. It arrives in your own inbox.'],
+  ['Easy to find', 'People can search published profiles by name or job, and filter by profession.'],
+  ['Contact form', 'Visitors write to you from your page, without an account. It arrives in your email.'],
+  ['Private inbox', 'Chat with other members here on the site, and reply to a specific message.'],
+  ['You control your chats', 'Delete messages, block or report someone, or stop new people from writing.'],
   ['Resume on your page', 'Upload a PDF. Visitors read it without leaving your portfolio.'],
   ['You choose what shows', 'Hide any detail or section, and show it again whenever you like.'],
   ['Fits every screen', 'Your page looks right on phones, tablets and computers.'],
@@ -67,6 +70,42 @@ const QUESTIONS: { question: string; answer: ReactNode }[] = [
         page. You can unpublish it at any time.
       </>
     ),
+  },
+  {
+    question: 'How do I message another member?',
+    answer: (
+      <>
+        Log in, open{' '}
+        <Link href="/portfolios" className={infoLink}>
+          Published profiles
+        </Link>{' '}
+        and choose Message on their card. You need your own portfolio first, so they can see who is writing.
+        Answers arrive in your Inbox.
+      </>
+    ),
+  },
+  {
+    question: 'Who can read my messages?',
+    answer: (
+      <>
+        Only you and the person you write to can open the conversation. The people who run this site can see
+        stored messages when they need to fix a problem or check a report.{' '}
+        <Link href="/privacy" className={infoLink}>
+          Read the privacy policy
+        </Link>
+        .
+      </>
+    ),
+  },
+  {
+    question: 'Can I delete a message?',
+    answer:
+      'Yes. A message you sent is removed for both of you, and a hidden copy is kept for about a week in case it is reported. A message you received is removed from your inbox only.',
+  },
+  {
+    question: 'How do I stop someone from messaging me?',
+    answer:
+      'Open the conversation and choose Block. To stop all new people, switch off “Let new people message me” in your Inbox.',
   },
   {
     question: 'Can I change my username later?',

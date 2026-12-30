@@ -35,7 +35,8 @@ export default function DeleteAccountForm() {
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       <p className="text-sm text-slate-400">
-        This permanently deletes your account, your portfolio page and every file you uploaded.
+        This permanently deletes your account, your portfolio page, your private messages and every file you
+        uploaded.
       </p>
       <PasswordInput
         id="delete-password"

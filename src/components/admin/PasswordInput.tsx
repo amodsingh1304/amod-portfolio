@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { inputClass } from '@/components/admin/fields';
+import { useEarlyInput } from '@/components/admin/useEarlyInput';
 import { EyeIcon, EyeOffIcon } from '@/components/ui/icons';
 import { PASSWORD_MAX_LENGTH, PASSWORD_MIN_LENGTH } from '@/lib/passwordPolicy';
 
@@ -34,6 +35,7 @@ export default function PasswordInput({
   invalid,
   describedBy,
 }: Props) {
+  const input = useEarlyInput(value, onChange);
   const [shown, setShown] = useState(false);
   const hintId = hint ? `${id}-hint` : undefined;
   const describedByIds = [hintId, describedBy].filter(Boolean).join(' ') || undefined;
@@ -46,6 +48,7 @@ export default function PasswordInput({
       </label>
       <div className="relative">
         <input
+          ref={input}
           id={id}
           name={id}
           type={shown ? 'text' : 'password'}

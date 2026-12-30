@@ -4,6 +4,17 @@ export const EMAIL_PATTERN = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$
 
 export const CONTACT_LIMITS = { name: 100, email: 254, message: 5000 } as const;
 
+/** Private messages: characters each, and how many of things are loaded, reported or allowed. */
+export const MESSAGE_LIMITS = {
+  body: 2000,
+  conversations: 200,
+  page: 100,
+  reported: 20,
+  newPerDay: 10,
+  /** How long a message its sender deleted is kept for a report. */
+  deletedDays: 7,
+} as const;
+
 /** Carries the portfolio version an editor started from, so an old tab cannot undo newer work. */
 export const VERSION_HEADER = 'X-Portfolio-Version';
 

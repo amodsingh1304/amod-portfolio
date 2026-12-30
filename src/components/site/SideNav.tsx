@@ -2,14 +2,15 @@
 
 import Link from 'next/link';
 import { useRef, type CSSProperties, type MouseEvent } from 'react';
+import { useUnread } from '@/components/messages/unread';
 import { CloseIcon, MenuIcon } from '@/components/ui/icons';
 
-export type SitePage = 'home' | 'about' | 'portfolios' | 'dashboard';
+export type SitePage = 'home' | 'about' | 'portfolios' | 'dashboard' | 'messages';
 
 type Props = {
   /** Left out on pages that are not in the bar. */
   current?: SitePage;
-  /** Adds the link to the dashboard. */
+  /** Adds the links to the dashboard and the inbox. */
   signedIn: boolean;
   /** Runs before leaving, for example to ask about unsaved changes. */
   onLeave?: (event: MouseEvent) => void;
@@ -35,6 +36,12 @@ const LINKS: { page: SitePage; href: string; label: string; icon: string }[] = [
     icon: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   },
   {
+    page: 'messages',
+    href: '/dashboard/messages',
+    label: 'Inbox',
+    icon: 'M3 6h18v12H3zM3 7l9 7 9-7',
+  },
+  {
     page: 'about',
     href: '/about',
     label: 'How it works',
@@ -42,7 +49,21 @@ const LINKS: { page: SitePage; href: string; label: string; icon: string }[] = [
   },
 ];
 
-const linksFor = (signedIn: boolean) => LINKS.filter(({ page }) => signedIn || page !== 'dashboard');
+const linksFor = (signedIn: boolean) =>
+  LINKS.filter(({ page }) => signedIn || !['dashboard', 'messages'].includes(page));
+
+/** The number of conversations with something new. */
+function Unread({ count, className = '' }: { count: number; className?: string }) {
+  if (count === 0) return null;
+  return (
+    <span
+      className={`flex h-5 min-w-5 items-center justify-center rounded-full bg-red-600 px-1 text-xs font-bold text-pure ${className}`}
+    >
+      {count > 99 ? '99+' : count}
+      <span className="sr-only"> unread</span>
+    </span>
+  );
+}
 
 function Icon({ path }: { path: string }) {
   return (
@@ -70,6 +91,7 @@ export function SideNav({
   /** The height of the bar above it. */
   top?: CSSProperties['top'];
 }) {
+  const unread = useUnread(signedIn);
   return (
     <nav
       aria-label="Main"
@@ -86,11 +108,12 @@ export function SideNav({
               className="group flex flex-col items-center gap-1.5 rounded-xl py-1 text-center text-xs font-medium leading-tight text-stone-300 transition-colors hover:text-amber-300 aria-[current=page]:font-semibold aria-[current=page]:text-amber-300"
             >
               <span
-                className={`flex h-11 w-14 items-center justify-center rounded-2xl transition duration-300 ${
+                className={`relative flex h-11 w-14 items-center justify-center rounded-2xl transition duration-300 ${
                   page === current ? 'gloss text-pure' : 'group-hover:bg-amber-500/10'
                 }`}
               >
                 <Icon path={icon} />
+                {page === 'messages' && <Unread count={unread} className="absolute -right-1 -top-1" />}
               </span>
               {label}
             </Link>
@@ -104,6 +127,7 @@ export function SideNav({
 /** On phones: a button that slides the same links in from the left. */
 export function SideNavMenu({ current, signedIn, onLeave }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
+  const unread = useUnread(signedIn);
   const close = () => dialog.current?.close();
 
   return (
@@ -113,9 +137,10 @@ export function SideNavMenu({ current, signedIn, onLeave }: Props) {
         onClick={() => dialog.current?.showModal()}
         aria-haspopup="dialog"
         aria-label="Open menu"
-        className="-ml-2 block rounded-full p-2 outline-pure transition-colors hover:bg-pure/15"
+        className="relative -ml-2 block rounded-full p-2 outline-pure transition-colors hover:bg-pure/15"
       >
         <MenuIcon className="h-6 w-6" />
+        <Unread count={unread} className="absolute right-0 top-0 scale-75" />
       </button>
       <dialog
         ref={dialog}
@@ -152,6 +177,7 @@ export function SideNavMenu({ current, signedIn, onLeave }: Props) {
                   >
                     <Icon path={icon} />
                     {label}
+                    {page === 'messages' && <Unread count={unread} className="ml-auto" />}
                   </Link>
                 </li>
               ))}

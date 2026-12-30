@@ -4,8 +4,10 @@ import ProfileFilters from '@/components/site/ProfileFilters';
 import { CATEGORIES } from '@/lib/content/categories';
 import { CATEGORY_IDS } from '@/lib/content/schema';
 import { display } from '@/lib/fonts';
+import { messageable } from '@/lib/messages';
 import { listPublishedPortfolios } from '@/lib/portfolios';
 import { cleanSearch, profilesUrl } from '@/lib/profileSearch';
+import { getCurrentUser } from '@/lib/supabase/auth';
 
 const PER_PAGE = 24;
 
@@ -23,12 +25,17 @@ export default async function PublishedProfiles({ searchParams }: Props) {
   const search = cleanSearch(query.q);
   const requested = Number(query.page);
   const page = Number.isInteger(requested) && requested > 0 ? Math.min(requested, 10_000) : 1;
-  const result = await listPublishedPortfolios({
-    category,
-    search,
-    limit: PER_PAGE,
-    offset: (page - 1) * PER_PAGE,
-  });
+  const [result, user] = await Promise.all([
+    listPublishedPortfolios({ category, search, limit: PER_PAGE, offset: (page - 1) * PER_PAGE }),
+    getCurrentUser().catch(() => null),
+  ]);
+  const canWriteTo =
+    user && result
+      ? await messageable(
+          user.id,
+          result.portfolios.map(({ username }) => username),
+        )
+      : new Set<string>();
 
   return (
     <section aria-labelledby="profiles-heading" className="container-p w-full pb-16 pt-5 sm:pt-8">
@@ -52,7 +59,7 @@ export default async function PublishedProfiles({ searchParams }: Props) {
           The profiles could not be loaded. Please reload this page in a moment.
         </p>
       ) : result.portfolios.length > 0 ? (
-        <PortfolioGrid portfolios={result.portfolios} />
+        <PortfolioGrid portfolios={result.portfolios} messageable={canWriteTo} />
       ) : (
         <p role="status" className="py-10 text-lg text-stone-300">
           {page > 1
