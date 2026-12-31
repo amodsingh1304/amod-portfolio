@@ -33,8 +33,8 @@ export default function PrivacyPage() {
             education, contact details, links, photo and PDF files.
           </li>
           <li>
-            <strong>Messages:</strong> the name, email address and message sent through a contact form, and
-            what is written in a report to us.
+            <strong>Messages:</strong> the name, email address and message sent through a contact form, your
+            phone number if you add it when you contact us, and what is written in a report to us.
           </li>
           <li>
             <strong>Your inbox:</strong> the private messages you send and receive, when they were sent and

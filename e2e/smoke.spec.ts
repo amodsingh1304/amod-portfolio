@@ -153,6 +153,7 @@ test.describe('public pages', () => {
       '/privacy',
       '/delete-account',
       '/report',
+      '/contact',
     ]) {
       await page.goto(path);
       await page.waitForLoadState('networkidle');
@@ -181,7 +182,7 @@ test.describe('privacy and reports', () => {
     for (const [link, heading] of [
       ['Privacy', 'Privacy policy'],
       ['Delete account', 'Delete your account'],
-      ['Report or contact us', 'Report a profile or contact us'],
+      ['Report a problem', 'Report a profile or contact us'],
     ]) {
       await page.getByRole('navigation', { name: 'Help' }).getByRole('link', { name: link }).click();
       await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible();
@@ -208,6 +209,33 @@ test.describe('privacy and reports', () => {
     await page.getByRole('button', { name: 'Send' }).click();
     await expect(page.getByText('Thank you. We have received your message')).toBeVisible();
     expect(sent).toMatchObject({ reason: 'fake', profile: 'test-person', email: '' });
+  });
+
+  test('a visitor can write to the site from its contact page', async ({ page }) => {
+    await page.goto('/');
+    const button = page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Contact us' });
+    await button.click();
+    await expect(page).toHaveURL(/\/contact$/);
+    await expect(page.getByRole('heading', { level: 1, name: 'Contact us' })).toBeVisible();
+    await expect(button).toHaveAttribute('aria-current', 'page');
+    await page.getByLabel('Your name').fill('Ravi');
+    await page.getByLabel('Your email').fill('ravi@example.com');
+    await page.getByLabel('Phone number').fill('+91 98765 43210');
+    await page.getByLabel('Your message').fill('I want to work with you.');
+
+    // No email is set up on the test server, so the real route says it cannot send.
+    await page.getByRole('button', { name: 'Send message' }).click();
+    await expect(page.getByText('Messages cannot be sent right now')).toBeVisible();
+    await expect(page.getByLabel('Your message')).toHaveValue('I want to work with you.');
+
+    let sent: Record<string, string> = {};
+    await page.route('**/api/contact/site', (route) => {
+      sent = route.request().postDataJSON();
+      return route.fulfill({ json: { success: true } });
+    });
+    await page.getByRole('button', { name: 'Send message' }).click();
+    await expect(page.getByText('Thank you. We have received your message')).toBeVisible();
+    expect(sent).toMatchObject({ name: 'Ravi', email: 'ravi@example.com', phone: '+91 98765 43210' });
   });
 
   test('asking for deletion needs an email, not a profile', async ({ page }) => {

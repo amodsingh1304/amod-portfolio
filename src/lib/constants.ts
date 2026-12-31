@@ -2,7 +2,7 @@
 
 export const EMAIL_PATTERN = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[^\s@<>(),;:"]+$/;
 
-export const CONTACT_LIMITS = { name: 100, email: 254, message: 5000 } as const;
+export const CONTACT_LIMITS = { name: 100, email: 254, phone: 30, message: 5000 } as const;
 
 /** Private messages: characters each, and how many of things are loaded, reported or allowed. */
 export const MESSAGE_LIMITS = {

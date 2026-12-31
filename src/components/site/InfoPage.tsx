@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import PublicShell from '@/components/site/PublicShell';
+import type { SitePage } from '@/components/site/SideNav';
 import { display } from '@/lib/fonts';
 
 export const infoLink = 'font-medium text-amber-400 hover:underline';
@@ -8,14 +9,17 @@ export const infoLink = 'font-medium text-amber-400 hover:underline';
 export default function InfoPage({
   title,
   intro,
+  current,
   children,
 }: {
   title: string;
   intro?: ReactNode;
+  /** Its button in the side bar, if it has one. */
+  current?: SitePage;
   children: ReactNode;
 }) {
   return (
-    <PublicShell>
+    <PublicShell current={current}>
       <main id="main" className="container-p w-full flex-1 py-8 sm:py-12">
         <div className="mx-auto max-w-3xl">
           <h1 className={`${display.className} text-3xl font-bold tracking-tight text-white sm:text-5xl`}>
