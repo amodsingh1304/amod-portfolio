@@ -17,6 +17,8 @@ export default defineConfig({
   use: {
     baseURL: `http://localhost:${PORT}`,
     trace: 'retain-on-failure',
+    // With one running, the tests' own answers to requests can be skipped. app.spec.ts turns it on.
+    serviceWorkers: 'block',
   },
   projects: [
     {

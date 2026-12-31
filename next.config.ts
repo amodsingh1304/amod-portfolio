@@ -1,3 +1,4 @@
+import { networkInterfaces } from 'node:os';
 import type { NextConfig } from 'next';
 
 const isDev = process.env.NODE_ENV !== 'production';
@@ -38,7 +39,15 @@ const securityHeaders = [
   ...(isDev ? [] : [{ key: 'Strict-Transport-Security', value: 'max-age=63072000; includeSubDomains' }]),
 ];
 
+/** This computer's own addresses, so a phone on the same Wi-Fi can open the site while developing. */
+const ownAddresses = () =>
+  Object.values(networkInterfaces())
+    .flatMap((addresses) => addresses ?? [])
+    .filter(({ family, internal }) => family === 'IPv4' && !internal)
+    .map(({ address }) => address);
+
 const nextConfig: NextConfig = {
+  ...(isDev && { allowedDevOrigins: ownAddresses() }),
   reactStrictMode: true,
   poweredByHeader: false,
   async redirects() {
@@ -53,6 +62,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: '/:path*', headers: securityHeaders },
+      // Browsers must always see the newest one.
+      { source: '/sw.js', headers: [{ key: 'Cache-Control', value: 'no-cache' }] },
       {
         source: '/(dashboard|login|signup|forgot-password|auth)/:path*',
         headers: [

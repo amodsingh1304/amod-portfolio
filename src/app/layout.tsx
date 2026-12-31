@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import { Inter } from 'next/font/google';
 import type { ReactNode } from 'react';
+import ServiceWorker from '@/components/site/ServiceWorker';
 import { SITE_THEME, THEMES } from '@/lib/content/themes';
 import { getSiteUrl } from '@/lib/site';
 import './globals.css';
@@ -10,6 +11,7 @@ const inter = Inter({ subsets: ['latin'], display: 'swap' });
 export const metadata: Metadata = {
   metadataBase: getSiteUrl(),
   title: { default: 'Portfolio', template: '%s' },
+  appleWebApp: { title: 'Portfolio' },
   formatDetection: { telephone: false },
 };
 
@@ -29,6 +31,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
           Skip to content
         </a>
         {children}
+        <ServiceWorker />
       </body>
     </html>
   );

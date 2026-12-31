@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import type { CSSProperties, ReactNode } from 'react';
 import { infoLink } from '@/components/site/InfoPage';
+import InstallButton from '@/components/site/InstallButton';
 import PublicShell from '@/components/site/PublicShell';
 import RevealOnScroll from '@/components/site/RevealOnScroll';
 import StartLink from '@/components/site/StartLink';
@@ -61,6 +62,12 @@ const FEATURES = [
     : []),
   ['You choose what shows', 'Hide any detail or section, and show it again whenever you like.'],
   ['Fits every screen', 'Your page looks right on phones, tablets and computers.'],
+];
+
+const INSTALL_STEPS = [
+  ['Android', 'In Chrome, open the ⋮ menu and choose “Add to Home screen” or “Install app”.'],
+  ['iPhone and iPad', 'In Safari, tap the Share button, then “Add to Home Screen”.'],
+  ['Computer', 'In Chrome or Edge, click the install icon at the end of the address bar.'],
 ];
 
 const QUESTIONS: { question: string; answer: ReactNode }[] = [
@@ -226,6 +233,24 @@ export default async function AboutPage() {
             {FEATURES.map(([title, text]) => (
               <div key={title} className="border-l-2 border-amber-500 pl-4">
                 <dt className="text-lg font-semibold text-white">{title}</dt>
+                <dd className="mt-1 text-stone-300">{text}</dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+
+        <section id="app" aria-labelledby="app-heading" className="scroll-mt-20">
+          <h2 id="app-heading" className={heading}>
+            Use it as an app
+          </h2>
+          <p className="mt-2 text-stone-300 sm:text-lg">
+            Add it to your phone or computer. It is free, and opens from its own icon.
+          </p>
+          <InstallButton className="mt-5" />
+          <dl className="mt-6 grid gap-4 sm:grid-cols-3">
+            {INSTALL_STEPS.map(([device, text]) => (
+              <div key={device} className={`${card} p-5`}>
+                <dt className="text-lg font-semibold text-white">{device}</dt>
                 <dd className="mt-1 text-stone-300">{text}</dd>
               </div>
             ))}
