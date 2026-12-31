@@ -77,6 +77,29 @@ function session(user) {
 
 let broken = false;
 
+/** Uploaded files by path, and what the pretend AI was last asked. */
+const files = new Map();
+let asked = null;
+const AI_ANSWER = {
+  name: 'Olive Owner',
+  job_title: 'Dentist',
+  about: 'I look after teeth in Pune.',
+  location: 'Pune, India',
+  skill_groups: [{ group: 'Treatments', skills: ['Root canal', 'Braces'] }],
+  experience: [
+    {
+      company: 'Smile Clinic',
+      position: 'Dentist',
+      period: '2021 - 2025',
+      points: ['Saw patients'],
+      tools: [],
+    },
+  ],
+  education: [{ course: 'BDS', school: 'Pune Dental College', result: '', period: '2016 - 2021' }],
+  projects: [],
+  certificates: [],
+};
+
 /** Who is asking, from the token `session` made. */
 function userOf(request) {
   const payload = request.headers.authorization?.split('.')[1] ?? '';
@@ -233,6 +256,26 @@ createServer(async (request, response) => {
   }
   if (route === 'POST /auth/v1/logout') return send(204);
   if (route.startsWith('POST /storage/v1/object/list/')) return send(200, []);
+  if (route.startsWith('GET /storage/v1/bucket/')) return send(200, { id: 'bucket', name: 'bucket' });
+  if (route.startsWith('POST /storage/v1/object/')) {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    const path = url.pathname.replace('/storage/v1/object/', '');
+    files.set(path, Buffer.concat(chunks));
+    return send(200, { Id: path, Key: path });
+  }
+  const stored = files.get(url.pathname.replace('/storage/v1/object/', ''));
+  if (request.method === 'GET' && stored) {
+    response.writeHead(200, { 'Content-Type': 'application/pdf' });
+    return response.end(stored);
+  }
+
+  // Stands in for the AI service, and shows a test what it was sent.
+  if (route === 'POST /ai/chat/completions') {
+    asked = await bodyOf(request);
+    return send(200, { choices: [{ message: { content: JSON.stringify(AI_ANSWER) } }] });
+  }
+  if (route === 'GET /test/ai') return send(200, asked);
 
   if (route === 'POST /rest/v1/portfolios') {
     const { user_id, username, published, data } = await bodyOf(request);

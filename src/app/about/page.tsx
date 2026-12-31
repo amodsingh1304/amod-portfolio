@@ -8,6 +8,8 @@ import StartLink from '@/components/site/StartLink';
 import { ChevronDownIcon } from '@/components/ui/icons';
 import { CATEGORIES } from '@/lib/content/categories';
 import { CATEGORY_IDS } from '@/lib/content/schema';
+import { isAiConfigured } from '@/lib/ai';
+import { DESIGN_IDS } from '@/lib/content/designs';
 import { THEME_IDS } from '@/lib/content/themes';
 import { display } from '@/lib/fonts';
 import { hasSessionCookie } from '@/lib/supabase/auth';
@@ -31,7 +33,9 @@ const STEPS = [
   },
   {
     title: 'Fill in your details',
-    text: 'Add your photo, work and resume, and pick your colours.',
+    text: isAiConfigured()
+      ? 'Upload your resume and AI fills in your sections, or type them yourself. Then pick a design.'
+      : 'Add your photo, work and resume, and pick a design and colours.',
     icon: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4',
   },
   {
@@ -43,12 +47,18 @@ const STEPS = [
 
 const FEATURES = [
   ['Your own link', 'One short address with your username, ready to share.'],
-  [`${THEME_IDS.length} colour themes`, 'Change the look of your whole page with one click.'],
+  [
+    `${DESIGN_IDS.length} designs, ${THEME_IDS.length} colour themes`,
+    'Change the look of your whole page without typing anything again.',
+  ],
   ['Easy to find', 'People can search published profiles by name or job, and filter by profession.'],
   ['Contact form', 'Visitors write to you from your page, without an account. It arrives in your email.'],
   ['Private inbox', 'Chat with other members here on the site, and reply to a specific message.'],
   ['You control your chats', 'Delete messages, block or report someone, or stop new people from writing.'],
   ['Resume on your page', 'Upload a PDF. Visitors read it without leaving your portfolio.'],
+  ...(isAiConfigured()
+    ? [['Filled from your resume', 'AI reads your resume and fills in your sections. You check it first.']]
+    : []),
   ['You choose what shows', 'Hide any detail or section, and show it again whenever you like.'],
   ['Fits every screen', 'Your page looks right on phones, tablets and computers.'],
 ];

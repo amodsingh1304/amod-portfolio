@@ -55,6 +55,14 @@ describe('hidden details', () => {
   });
 });
 
+describe('designs', () => {
+  it('default to classic, for portfolios saved before there were others', () => {
+    expect(parseContent({}).data?.design).toBe('classic');
+    expect(parseContent({ design: 'side' }).data?.design).toBe('side');
+    expect(parseContent({ design: 'nonsense' }).success).toBe(false);
+  });
+});
+
 describe('themes', () => {
   it('default to sunset, for portfolios saved before there were themes', () => {
     expect(parseContent({}).data?.theme).toBe('sunset');

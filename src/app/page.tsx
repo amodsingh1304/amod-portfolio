@@ -4,6 +4,7 @@ import { Fragment, type CSSProperties } from 'react';
 import LivePortfolio, { type Profession } from '@/components/site/LivePortfolio';
 import PublicShell from '@/components/site/PublicShell';
 import StartLink from '@/components/site/StartLink';
+import { isAiConfigured } from '@/lib/ai';
 import { CATEGORIES } from '@/lib/content/categories';
 import { CATEGORY_IDS } from '@/lib/content/schema';
 import { display } from '@/lib/fonts';
@@ -51,6 +52,12 @@ export default async function HomePage() {
                 See how it works
               </Link>
             </div>
+            {isAiConfigured() && (
+              <p className="rise mt-6 text-stone-300 [--delay:750ms]">
+                <strong className="font-semibold text-white">Have a resume?</strong> Upload it, and AI fills
+                in your profile for you.
+              </p>
+            )}
           </div>
           <LivePortfolio professions={PROFESSIONS} />
         </div>

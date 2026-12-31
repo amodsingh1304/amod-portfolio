@@ -15,10 +15,11 @@ type Props = {
   initialUsername: string;
   /** Whether that one cannot be used, so another is needed. */
   askUsername: boolean;
+  resumeFillEnabled: boolean;
 };
 
 /** First visit to the dashboard: enter a name and pick a category. */
-export default function SetupForm({ initialUsername, askUsername }: Props) {
+export default function SetupForm({ initialUsername, askUsername, resumeFillEnabled }: Props) {
   const router = useRouter();
   const [username, setUsername] = useState(initialUsername);
   const [showUsername, setShowUsername] = useState(askUsername);
@@ -57,8 +58,11 @@ export default function SetupForm({ initialUsername, askUsername }: Props) {
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
       <p className="text-slate-300">
-        Tell us what you do and we&apos;ll set up the right sections. You&apos;ll fill them in next, and your
-        portfolio stays private until you publish it.
+        Tell us what you do and we&apos;ll set up the right sections.{' '}
+        {resumeFillEnabled
+          ? 'Next, you can upload your resume and AI fills them in, or type them yourself.'
+          : 'You’ll fill them in next.'}{' '}
+        Your portfolio stays private until you publish it.
       </p>
       <div>
         <label htmlFor="full-name" className="mb-2 block text-sm font-medium text-slate-300">

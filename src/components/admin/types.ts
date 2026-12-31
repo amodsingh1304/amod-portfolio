@@ -1,3 +1,4 @@
+import type { ResumeFillState } from '@/components/admin/useResumeFill';
 import type { DocumentRef, PortfolioContent } from '@/lib/content/schema';
 import type { UploadKind } from '@/lib/uploads';
 
@@ -9,6 +10,8 @@ export type EditorProps = {
   /** Uploads a file and returns its reference, or null if it failed (the dashboard shows the error). */
   upload: (kind: UploadKind, file: File) => Promise<DocumentRef | null>;
   uploadsEnabled: boolean;
+  /** Filling the portfolio from a resume, or null if no AI service is set up for it. */
+  resumeFill: ResumeFillState | null;
 };
 
 type Identified = { id: string };

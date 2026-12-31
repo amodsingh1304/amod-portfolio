@@ -9,7 +9,7 @@ export const metadata: Metadata = {
 };
 
 // Keep this true: change it, and the date, together with any change to what the site stores or shares.
-const UPDATED = '30 December 2026';
+const UPDATED = '31 December 2026';
 
 export default function PrivacyPage() {
   return (
@@ -87,6 +87,11 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>Vercel:</strong> runs the website.
+          </li>
+          <li>
+            <strong>Groq:</strong> an AI service. Only if you use “Read my resume” in the dashboard, the text
+            of your resume is sent to it to be sorted into sections. We take out email addresses and phone
+            numbers we find first, but the rest of the text is sent as it is.
           </li>
           <li>
             <strong>Google (Gmail):</strong> delivers codes, contact messages and reports. A copy of each

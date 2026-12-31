@@ -1,4 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { makePdf } from '../tests/stubs/pdf.mjs';
 
 // All of these use the stand-in's one account, so they run one after another.
 test.describe.configure({ mode: 'serial' });
@@ -100,6 +101,46 @@ test('a theme can be chosen, saved and previewed', async ({ page }) => {
   await expect(page.getByText('Changes saved.')).toBeVisible();
   await page.goto('/dashboard/preview');
   await expect(page.locator('[data-theme="ocean"]')).toBeVisible();
+});
+
+test('a page design can be chosen, and shows the same content in its own way', async ({ page }) => {
+  await openDashboard(page);
+  await openTab(page, 'About');
+  await page.getByLabel('Headline', { exact: true }).fill('Seen in every design');
+  await page.getByLabel('Content', { exact: true }).fill(`${'A long introduction. '.repeat(200)}The end.`);
+  const sections = page.getByRole('navigation', { name: 'Sections' });
+  const menu = page.getByRole('navigation', { name: 'Main' });
+
+  for (const [label, id] of [
+    ['Side profile', 'side'],
+    ['Spotlight', 'spotlight'],
+    ['Classic', 'classic'],
+  ] as const) {
+    await page.setViewportSize({ width: 1400, height: 800 });
+    await openTab(page, 'Design');
+    await page.getByRole('radio', { name: label, exact: true }).check();
+    await save(page).click();
+    await expect(page.getByText('Changes saved.')).toBeVisible();
+    await page.goto('/dashboard/preview');
+    await expect(page.locator(`[data-design="${id}"]`)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1);
+    await expect(page.getByText('Seen in every design')).toBeVisible();
+    // A long introduction scrolls in place.
+    const text = page.getByRole('region', { name: 'Introduction' });
+    await text.focus();
+    await page.keyboard.press('End');
+    await expect.poll(() => text.evaluate((box) => box.scrollTop)).toBeGreaterThan(0);
+    // One menu at a time: at the side on a wide window, on top everywhere else.
+    await expect(sections).toBeVisible({ visible: id === 'side' });
+    await expect(menu).toBeVisible({ visible: id !== 'side' });
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(sections).toBeHidden();
+    await expect(menu).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
+    // The portfolio's own bar does not cover the way back.
+    await page.getByRole('link', { name: 'Back to dashboard' }).click();
+    await expect(page).toHaveURL(/\/dashboard$/);
+  }
 });
 
 test('a large photo is made small before it is uploaded', async ({ page }) => {
@@ -377,4 +418,64 @@ test('logging out from the home page', async ({ page }) => {
   await expect(page).toHaveURL(/\/$/);
   await page.goto('/dashboard');
   await expect(page).toHaveURL(/\/login/);
+});
+
+test('a resume fills in the sections the owner chooses', async ({ page, request }) => {
+  await openDashboard(page);
+  await openTab(page, 'Resume');
+  await expect(page.getByRole('button', { name: 'Read my resume' })).toBeDisabled();
+  await openTab(page, 'About');
+  await page.getByLabel('Upload my resume').setInputFiles({
+    name: 'resume.pdf',
+    mimeType: 'application/pdf',
+    buffer: makePdf([
+      'Olive Owner, dentist in Pune. Mail olive.owner@example.com or call +91 98765 43210.',
+      'Smile Clinic, Dentist, 2021 - 2025. Treatments: root canal, braces.',
+    ]),
+  });
+
+  await expect(page.getByRole('heading', { name: 'Choose what to add' })).toBeFocused();
+  await expect(page.getByRole('checkbox', { name: 'Dentist' })).toBeChecked();
+  await page.getByRole('checkbox', { name: 'Treatments' }).uncheck();
+
+  // Looking at another tab does not lose the review or the choices made.
+  await openTab(page, 'About');
+  await page.getByRole('button', { name: 'Choose what to add' }).click();
+  await expect(page.getByRole('checkbox', { name: 'Treatments' })).not.toBeChecked();
+  await page.getByRole('button', { name: /^Add \d+ details$/ }).click();
+  await expect(page.getByText('Added. Look through your tabs')).toBeVisible();
+
+  await openTab(page, 'Experience');
+  await expect(page.getByLabel('Workplace')).toHaveValue('Smile Clinic');
+  await expect(page.getByRole('tab', { name: 'Skills', exact: true })).toBeHidden();
+  await save(page).click();
+  await expect(page.getByText('Changes saved.')).toBeVisible();
+
+  // With a resume there already, the card still takes a newer one.
+  await expect(page.getByRole('button', { name: 'Fill from resume' })).toBeVisible();
+  await page.getByLabel('Upload new').setInputFiles({
+    name: 'newer.pdf',
+    mimeType: 'application/pdf',
+    buffer: makePdf([
+      'Olive Owner, dentist in Pune. Mail olive.owner@example.com or call +91 98765 43210.',
+      'Newer resume. Smile Clinic, Dentist, 2021 - 2025. Treatments: root canal, braces.',
+    ]),
+  });
+  await expect(page.getByRole('heading', { name: 'Choose what to add' })).toBeFocused();
+  await expect(page.getByRole('link', { name: 'newer.pdf' })).toBeVisible();
+  await expect(page.getByRole('checkbox', { name: 'Dentist' })).not.toBeChecked();
+
+  const sent = await (await request.get('http://localhost:3101/test/ai')).text();
+  expect(sent).toContain('Newer resume');
+  expect(sent).not.toMatch(/olive\.owner@|98765/);
+
+  // Only the owner's own uploads can be read.
+  const other = await page.evaluate(() =>
+    fetch('/api/resume', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url: 'http://localhost:3101/storage/v1/object/public/resume/test/1.pdf' }),
+    }).then((response) => response.status),
+  );
+  expect(other).toBe(400);
 });

@@ -107,6 +107,24 @@ export function ownedFilesByBucket(
   return byBucket;
 }
 
+/** The bytes of a file the user uploaded, or null if the URL is not one of their own files. */
+export async function downloadOwnFile(
+  kind: UploadKind,
+  url: string,
+  userId: string,
+): Promise<Uint8Array | null> {
+  const supabase = getSupabase();
+  const { bucket } = UPLOAD_RULES[kind];
+  const path = ownedFilesByBucket([url], userId, process.env.SUPABASE_URL).get(bucket)?.[0];
+  if (!supabase || !path) return null;
+  const { data, error } = await supabase.storage.from(bucket).download(path);
+  if (error) {
+    console.error(`Could not read a file from "${bucket}":`, error.message);
+    return null;
+  }
+  return new Uint8Array(await data.arrayBuffer());
+}
+
 /**
  * Deletes the given files from Supabase Storage, but only those in `userId`'s own folder: content
  * can point at any URL, so a user must never be able to delete someone else's file by linking it.

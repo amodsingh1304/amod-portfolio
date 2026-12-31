@@ -1,3 +1,4 @@
+import type { ResumeDetails } from '@/lib/content/resumeImport';
 import type { DocumentRef, PortfolioContent } from '@/lib/content/schema';
 import { MAX_ORIGINAL_BYTES, shrinkImage } from '@/components/admin/shrinkImage';
 import { VERSION_HEADER } from '@/lib/constants';
@@ -53,6 +54,16 @@ export async function uploadRequest(kind: UploadKind, file: File): Promise<Docum
   const response = await fetch(`/api/uploads?kind=${kind}`, { method: 'POST', body: form });
   if (!response.ok) throw await errorFrom(response, 'Upload failed');
   return (await response.json()) as DocumentRef;
+}
+
+/** Has the server read an uploaded resume. Nothing is changed by it. */
+export async function readResumeRequest(
+  url: string,
+): Promise<{ details: ResumeDetails; shortened: boolean }> {
+  const result = await postJson('/api/resume', { url });
+  if (result.status === 401) throw new UnauthorizedError(result.error);
+  if (!result.ok) throw new Error(result.error);
+  return result.data as { details: ResumeDetails; shortened: boolean };
 }
 
 export type PostResult = { ok: boolean; status: number; error: string; data: Record<string, unknown> };
