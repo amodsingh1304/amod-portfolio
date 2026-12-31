@@ -44,6 +44,7 @@ export const config = {
   matcher: [
     '/',
     '/about',
+    '/contact',
     '/portfolios',
     '/privacy',
     '/delete-account',

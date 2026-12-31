@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useRef, type CSSProperties, type MouseEvent } from 'react';
+import InstallButton from '@/components/site/InstallButton';
 import { useUnread } from '@/components/messages/unread';
 import { CloseIcon, MenuIcon } from '@/components/ui/icons';
 
@@ -189,6 +190,14 @@ export function SideNavMenu({ current, signedIn, onLeave }: Props) {
               ))}
             </ul>
           </nav>
+          <InstallButton
+            className="mt-6 w-full px-4"
+            linkToSteps
+            onLeave={(event) => {
+              onLeave?.(event);
+              close();
+            }}
+          />
         </div>
       </dialog>
     </div>
