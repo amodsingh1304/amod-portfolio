@@ -22,3 +22,18 @@ export const contactMessageSchema = z.object({
 });
 
 export type ContactMessage = z.output<typeof contactMessageSchema>;
+
+/** A message to the people who run the site, who may want to call back. */
+export const siteMessageSchema = contactMessageSchema.extend({
+  phone: z
+    .string()
+    .trim()
+    .max(CONTACT_LIMITS.phone, 'Phone number is too long')
+    .refine(
+      (phone) => !phone || (/^\+?[\d\s().-]+$/.test(phone) && /^\d{7,15}$/.test(phone.replace(/\D/g, ''))),
+      'Please enter a valid phone number',
+    )
+    .default(''),
+});
+
+export type SiteMessage = z.output<typeof siteMessageSchema>;

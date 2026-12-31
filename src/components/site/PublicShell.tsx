@@ -8,7 +8,8 @@ const HELP_LINKS = [
   ['/about', 'About'],
   ['/privacy', 'Privacy'],
   ['/delete-account', 'Delete account'],
-  ['/report', 'Report or contact us'],
+  ['/contact', 'Contact us'],
+  ['/report', 'Report a problem'],
 ] as const;
 
 /** What the site's own pages share: the top bar, the side bar and the footer. */

@@ -11,7 +11,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: new URL('/', site).href, changeFrequency: 'daily', priority: 1 },
     { url: new URL('/portfolios', site).href, changeFrequency: 'daily', priority: 0.9 },
     { url: new URL('/about', site).href, changeFrequency: 'monthly', priority: 0.9 },
-    ...['/privacy', '/delete-account', '/report'].map((path) => ({
+    ...['/contact', '/privacy', '/delete-account', '/report'].map((path) => ({
       url: new URL(path, site).href,
       changeFrequency: 'yearly' as const,
       priority: 0.2,

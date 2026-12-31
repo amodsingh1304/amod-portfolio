@@ -1,6 +1,6 @@
 import 'server-only';
 import nodemailer, { type Transporter } from 'nodemailer';
-import type { ContactMessage } from '@/lib/contact';
+import type { ContactMessage, SiteMessage } from '@/lib/contact';
 import type { Report } from '@/lib/report';
 import { getSiteUrl } from '@/lib/site';
 
@@ -50,9 +50,21 @@ export async function sendContactMessage(to: string, message: ContactMessage): P
   });
 }
 
-/** Where reports go: REPORT_EMAIL, or the mailbox the site sends from. Null when email is not set up. */
+/** Where reports and messages to the site go: REPORT_EMAIL, or the mailbox the site sends from. Null when email is not set up. */
 export function reportRecipient(): string | null {
   return (isMailConfigured() && (process.env.REPORT_EMAIL || process.env.SMTP_USER)) || null;
+}
+
+/** Sends a message from the Contact us page to the people who run the site. Plain text, as for reports. */
+export async function sendSiteMessage(to: string, { name, email, phone, message }: SiteMessage) {
+  const user = process.env.SMTP_USER || to;
+  await getTransporter(user).sendMail({
+    from: { name: 'Portfolio contact', address: user },
+    replyTo: email,
+    to,
+    subject: `Contact from ${name}`,
+    text: [`Name: ${name}`, `Email: ${email}`, `Phone: ${phone || 'not given'}`, '', message].join('\n'),
+  });
 }
 
 /** Sends a report to the people who run the site. Plain text: everything in it came from a stranger. */

@@ -5,7 +5,7 @@ import { useRef, type CSSProperties, type MouseEvent } from 'react';
 import { useUnread } from '@/components/messages/unread';
 import { CloseIcon, MenuIcon } from '@/components/ui/icons';
 
-export type SitePage = 'home' | 'about' | 'portfolios' | 'dashboard' | 'messages';
+export type SitePage = 'home' | 'about' | 'portfolios' | 'dashboard' | 'messages' | 'contact';
 
 type Props = {
   /** Left out on pages that are not in the bar. */
@@ -40,6 +40,12 @@ const LINKS: { page: SitePage; href: string; label: string; icon: string }[] = [
     href: '/dashboard/messages',
     label: 'Inbox',
     icon: 'M3 6h18v12H3zM3 7l9 7 9-7',
+  },
+  {
+    page: 'contact',
+    href: '/contact',
+    label: 'Contact us',
+    icon: 'M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2z',
   },
   {
     page: 'about',
